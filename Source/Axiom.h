@@ -22,6 +22,7 @@
 #include "Math/Color.h"
 #include "Renderer/Camera.h"
 #include "Renderer/ForwardRenderPipeline.h"
+#include "Renderer/Viewport.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneSerializer.h"
 #include "UI/UIButton.h"

@@ -15,7 +15,7 @@ namespace Axiom {
 
         void onAttach() override;
         void onDetach() override;
-        void onUpdate() override;
+        void onUpdate(float deltaTime) override;
         void onEvent(Event& event) override;
         void onUIRender() override;
         void onRender() override;

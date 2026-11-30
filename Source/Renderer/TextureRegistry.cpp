@@ -117,13 +117,13 @@ namespace Axiom {
         std::erase_if(pendingReleases, isExpired);
     }
 
-    void TextureRegistry::setSlot(uint32_t index, Texture* texture) {
+    void TextureRegistry::setSlot(uint32_t slot, Texture* texture) {
         Texture* textureData[] = {texture};
         ResourceSet::Binding bindingUpdateInfo = {.binding = Bindings::BindlessTextureBinding,
                                                   .type = ResourceType::Texture2D,
                                                   .stages = ShaderStage::Fragment,
                                                   .data = textureData,
-                                                  .dataOffset = index};
+                                                  .dataOffset = slot};
         resourceSet->update({bindingUpdateInfo});
     }
 } // namespace Axiom

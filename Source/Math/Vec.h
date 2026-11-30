@@ -43,13 +43,18 @@ namespace Math {
         }
 
         bool operator==(const Vec<T, N>& other) const {
-            bool isNear = true;
             for (size_t i = 0; i < N; i++) {
-                if (abs(data[i] - other.data[i]) >= std::numeric_limits<float>::epsilon()) {
-                    isNear = false;
+                if constexpr (std::is_floating_point_v<T>) {
+                    if (std::abs(data[i] - other.data[i]) >= std::numeric_limits<T>::epsilon()) {
+                        return false;
+                    }
+                } else {
+                    if (data[i] != other.data[i]) {
+                        return false;
+                    }
                 }
             }
-            return isNear;
+            return true;
         }
 
         static Vec<T, N> zero() { return Vec<T, N>(); }

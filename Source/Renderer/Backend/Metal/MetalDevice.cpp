@@ -145,10 +145,17 @@ namespace Axiom {
 
             mtlCommandBuffer->commit();
         }
-        currentFrameIndex = (currentFrameIndex + 1) % maxFramesInFlight;
+        if (swapChain) {
+            currentFrameIndex = (currentFrameIndex + 1) % maxFramesInFlight;
+        }
     }
 
     void MetalDevice::waitIdle() {
-        // TODO
+        for (uint32_t i = 0; i < maxFramesInFlight; i++) {
+            dispatch_semaphore_wait(frameSemaphore, DISPATCH_TIME_FOREVER);
+        }
+        for (uint32_t i = 0; i < maxFramesInFlight; i++) {
+            dispatch_semaphore_signal(frameSemaphore);
+        }
     }
 } // namespace Axiom

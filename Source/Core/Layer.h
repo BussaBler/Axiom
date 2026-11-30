@@ -9,7 +9,7 @@ namespace Axiom {
         virtual ~Layer() = default;
         virtual void onAttach() {}
         virtual void onDetach() {}
-        virtual void onUpdate() {}
+        virtual void onUpdate(float deltaTime) {}
         virtual void onEvent(Event& event) {}
         virtual void onUIRender() {}
         virtual void onRender() {}

@@ -12,6 +12,7 @@
 #include "UI/UIRenderer.h"
 #include "Window.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -99,6 +100,7 @@ namespace Axiom {
         LayerStack layerStack;
         std::vector<LayerAction> layerActionQueue;
         bool isRunning = true;
+        std::chrono::steady_clock::time_point lastTime;
 
       private:
         static Application* instance;

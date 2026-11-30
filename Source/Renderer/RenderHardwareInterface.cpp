@@ -63,6 +63,7 @@ namespace Axiom {
         if (!swapChain->present()) {
             recreateSwapChain();
         }
+        frameNumber++;
     }
 
     std::unique_ptr<Shader> RenderHardwareInterface::createShader(std::span<const uint32_t> vertexSpirv, std::span<const uint32_t> fragmentSpirv) {

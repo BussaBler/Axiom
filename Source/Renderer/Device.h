@@ -57,5 +57,6 @@ namespace Axiom {
         virtual void endSingleTimeCommands(CommandBuffer* commandBuffer) = 0;
         virtual void submitCommandBuffers(const std::vector<CommandBuffer*> commandBuffers, SwapChain* swapChain) = 0;
         virtual void waitIdle() = 0;
+        virtual uint32_t getCurrentFrameIndex() const = 0;
     };
 } // namespace Axiom

@@ -190,13 +190,13 @@ namespace Axiom {
     uint32_t fbWidth = static_cast<uint32_t>(logicalSize.width * scaleFactor);
     uint32_t fbHeight = static_cast<uint32_t>(logicalSize.height * scaleFactor);
 
-    Axiom::WindowResizeEvent event(fbWidth, fbHeight);
-    _wData->eventCallback(event);
-
     _wData->width = static_cast<uint32_t>(logicalSize.width);
     _wData->height = static_cast<uint32_t>(logicalSize.height);
     _wData->framebufferWidth = fbWidth;
     _wData->framebufferHeight = fbHeight;
+
+    Axiom::WindowResizeEvent event(fbWidth, fbHeight);
+    _wData->eventCallback(event);
 }
 @end
 
@@ -457,8 +457,7 @@ namespace Axiom {
     }
 
     uint32_t MacOSWindow::getWindowDPI() const {
-        NSScreen* mainScreen = [NSScreen mainScreen];
-        CGFloat scaleFactor = [mainScreen backingScaleFactor];
+        CGFloat scaleFactor = [window backingScaleFactor];
         return static_cast<uint32_t>(scaleFactor * 96);
     }
 }

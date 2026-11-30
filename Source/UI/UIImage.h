@@ -2,7 +2,6 @@
 
 #include "Renderer/Texture.h"
 #include "UI/UIElement.h"
-#include <memory>
 
 namespace Axiom {
     class UIImage : public UIElement {
@@ -12,7 +11,7 @@ namespace Axiom {
 
         void onRender(const UIContext &context, const Math::Rect &scissorRect) override;
 
-        UIImage& setTexture(std::shared_ptr<Texture> newImageTex) {
+        UIImage& setTexture(Texture* newImageTex) {
             imageTexture = newImageTex;
             return *this;
         }
@@ -23,7 +22,7 @@ namespace Axiom {
         }
 
       private:
-          std::shared_ptr<Texture> imageTexture = nullptr;
+          Texture* imageTexture = nullptr;
           bool preserveAspect = false;
     };
 }

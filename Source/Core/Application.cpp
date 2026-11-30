@@ -13,6 +13,7 @@
 #include "Renderer/TextureRegistry.h"
 #include "Utils/FileSystem.h"
 
+#include <chrono>
 #include <memory>
 
 namespace Axiom {
@@ -165,14 +166,20 @@ namespace Axiom {
     }
 
     void Application::run() {
+        lastTime = std::chrono::steady_clock::now();
         while (isRunning) {
+            const auto now = std::chrono::steady_clock::now();
+            float deltaTime = std::chrono::duration<float>(now - lastTime).count();
+            lastTime = now;
+            deltaTime = std::min(deltaTime, 0.1f);
+
             Profiler::beginFrame();
             window->beginFrame();
             uiRenderer->beginFrame();
             sceneRenderer->beginFrame();
 
             for (const auto& layer : layerStack) {
-                layer->onUpdate();
+                layer->onUpdate(deltaTime);
             }
 
             taskManager->executeTasks();

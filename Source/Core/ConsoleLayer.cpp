@@ -50,7 +50,7 @@ namespace Axiom {
     void ConsoleLayer::onDetach() {
     }
 
-    void ConsoleLayer::onUpdate() {
+    void ConsoleLayer::onUpdate(float deltaTime) {
         if (isOpen) {
             Math::Vec2 winSize = Math::Vec2(context().window->getWidth(), context().window->getHeight());
             Math::Vec2 consolePos = Math::Vec2(0.0f, winSize.y() * (1.0f - CONSOLE_HEIGHT_RATIO));

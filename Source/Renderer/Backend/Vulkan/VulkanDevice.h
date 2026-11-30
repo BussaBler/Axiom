@@ -46,6 +46,7 @@ namespace Axiom {
         void endSingleTimeCommands(CommandBuffer* commandBuffer) override;
         void submitCommandBuffers(const std::vector<CommandBuffer*> commandBuffers, SwapChain* swapChain) override;
         void waitIdle() override;
+        uint32_t getCurrentFrameIndex() const override { return currentFrameIndex; }
 
       private:
         bool linkVulkanLib();

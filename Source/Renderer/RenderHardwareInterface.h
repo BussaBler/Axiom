@@ -38,7 +38,8 @@ namespace Axiom {
         inline Sampler* getLinearSampler() { return linearSampler.get(); }
         inline Sampler* getNearestSampler() { return nearestSampler.get(); }
         inline uint32_t getFrameCount() const { return swapChain->getFrameCount(); }
-        inline uint32_t getCurrentFrameIndex() const { return swapChain->getCurrentFrameIndex(); }
+        inline uint32_t getCurrentFrameIndex() const { return device->getCurrentFrameIndex(); }
+        inline uint64_t getFrameNumber() const { return frameNumber; }
 
         void recreateSwapChain();
 
@@ -58,5 +59,6 @@ namespace Axiom {
         Texture::Barrier depthBarrier;
         std::unique_ptr<Sampler> linearSampler = nullptr;
         std::unique_ptr<Sampler> nearestSampler = nullptr;
+        uint64_t frameNumber = 0;
     };
 } // namespace Axiom
