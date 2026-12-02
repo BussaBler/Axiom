@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/Window.h"
 #include "Event/KeyEvent.h"
 #include "Event/MouseEvent.h"
 #include "Math/AxMath.h"
@@ -71,6 +72,7 @@ namespace Axiom {
 
         virtual bool onMouseDown(const MouseButtonPressedEvent& event) { return false; }
         virtual bool onMouseUp(const MouseButtonReleasedEvent& event) { return false; }
+        virtual bool onDoubleClick(const MouseButtonPressedEvent& event) { return false; }
         virtual bool onMouseMove(const MouseMovedEvent& event) { return false; }
         virtual bool onScroll(const MouseScrolledEvent& event) { return false; }
         virtual bool onKeyDown(const KeyPressedEvent& event) { return false; }
@@ -79,6 +81,8 @@ namespace Axiom {
         virtual bool isFocusable() const { return false; }
         virtual void onHoverChanged(bool hovered) { isHovered = hovered; }
         virtual void onFocusChanged(bool focused) { isFocused = focused; }
+
+        virtual CursorType getCursor() const { return CursorType::Arrow; }
 
         bool containsPoint(Math::Vec2 point) const;
 

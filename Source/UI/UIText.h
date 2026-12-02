@@ -20,6 +20,11 @@ namespace Axiom {
             text = newText;
             return *this;
         }
+        // Cut the text with "..." when it doesn't fit the width it's given.
+        UIText& setTruncate(bool enabled) {
+            truncate = enabled;
+            return *this;
+        }
         UIText& setTextColor(const Color& color) {
             textColor = color;
             return *this;
@@ -29,5 +34,6 @@ namespace Axiom {
         std::string text;
         Math::Vec2 textSize = Math::Vec2::zero();
         std::optional<Color> textColor;
+        bool truncate = false;
     };
 } // namespace Axiom

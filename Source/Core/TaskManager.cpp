@@ -16,7 +16,7 @@ namespace Axiom {
 
         for (uint32_t i = 0; i < threadCount; i++) {
             workers.emplace_back([this](std::stop_token stopToken) {
-                if (!stopToken.stop_requested()) {
+                while (!stopToken.stop_requested()) {
                     std::function<void()> job;
                     {
                         std::unique_lock<std::mutex> lock(workerMutex);
@@ -40,7 +40,7 @@ namespace Axiom {
         for (auto& worker : workers) {
             worker.request_stop();
         }
-        workerConditionVariable.notify_all();
+        workers.clear();
     }
 
     void TaskManager::submitToMain(std::function<void()> task) {

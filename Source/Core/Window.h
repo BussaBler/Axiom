@@ -1,6 +1,5 @@
 #pragma once
 #include "Event/Event.h"
-#include "Log.h"
 
 #include <cstdint>
 
@@ -12,6 +11,8 @@ namespace Axiom {
 
         WindowProps(const std::string& title = "Axiom Engine", uint32_t width = 1280, uint32_t height = 720) : title(title), width(width), height(height) {}
     };
+
+    enum class CursorType { Arrow, IBeam, Hand, ResizeHorizontal, ResizeVertical, NotAllowed };
 
     class Window {
       public:
@@ -32,6 +33,7 @@ namespace Axiom {
         virtual void setVSync(bool enabled) = 0;
         virtual bool isVSync() const = 0;
         virtual void setSize(uint32_t width, uint32_t height) = 0;
+        virtual void setCursor(CursorType cursor) = 0;
 
         virtual void* getNativeWindow() = 0;
         virtual void* getNativeDisplay() const = 0;
@@ -49,5 +51,6 @@ namespace Axiom {
         uint32_t framebufferWidth, framebufferHeight;
         bool vSync;
         EventCallback eventCallback;
+        CursorType cursor = CursorType::Arrow;
     };
 } // namespace Axiom

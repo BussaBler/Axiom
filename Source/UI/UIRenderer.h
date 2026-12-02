@@ -42,6 +42,8 @@ namespace Axiom {
 
         float calculateTextWidth(const std::string& text, float fontSize);
         float calculateTextHeight(float fontSize);
+        // Shortens text with a trailing "..." so it fits in maxWidth (returns it unchanged if it already fits).
+        std::string truncateText(const std::string& text, float maxWidth, float fontSize);
         float getCenteredTextOffset(float boxHeight, float fontSize);
 
         void pushScissorRect(const Math::Rect& rect, uint8_t layer = 0);

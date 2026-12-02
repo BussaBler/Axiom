@@ -10,6 +10,7 @@
 #include "UI/UIContainer.h"
 #include "UI/UIElement.h"
 
+#include <chrono>
 #include <memory>
 
 namespace Axiom {
@@ -83,12 +84,14 @@ namespace Axiom {
 
     void UICanvas::updateLayout(const UIContext& context, const Math::Vec2& position, const Math::Vec2& size) {
         if (needsUpdate || lastPos != position || lastSize != size) {
+            // Cleared before laying out: an element can call invalidateLayout() during arrange
+            // (e.g. UIWrapBox when its width changed) and get another pass next frame.
+            needsUpdate = false;
             measure(context);
             arrange(context, position, size);
             updateHover(hitTest(lastMousePos));
             lastPos = position;
             lastSize = size;
-            needsUpdate = false;
         }
     }
 
@@ -107,6 +110,7 @@ namespace Axiom {
         const Math::Vec2 p(e.getMouseX(), e.getMouseY());
         if (activePopup && !activePopup->containsPoint(p)) {
             closePopup();
+            lastClickTime = {};
             return true;
         }
 
@@ -114,7 +118,27 @@ namespace Axiom {
         UIElement* handler = bubble(target, [&](UIElement& el) { return el.onMouseDown(e); });
         captured = handler ? handler->weak_from_this() : std::weak_ptr<UIElement>{};
         setFocus(findFocusable(target));
-        return handler != nullptr;
+
+        UIElement* clickedElement = handler ? handler : target;
+        const auto now = std::chrono::steady_clock::now();
+        const bool withinTime = now - lastClickTime <= DOUBLE_CLICK_TIME;
+        const bool closeEnough = Math::length(p - lastClickPos) <= DOUBLE_CLICK_DISTANCE;
+        const bool sameButton = lastPressedMouseButton == e.getMouseButton();
+        const bool sameElement = clickedElement && !lastPressedElement.expired() && lastPressedElement.lock().get() == clickedElement;
+        const bool isDoubleClick = withinTime && closeEnough && sameButton && sameElement;
+
+        bool handled = handler != nullptr;
+        if (isDoubleClick) {
+            handled |= bubble(target, [&](UIElement& el) { return el.onDoubleClick(e); }) != nullptr;
+            lastClickTime = {};
+        } else {
+            lastClickTime = now;
+        }
+        lastClickPos = p;
+        lastPressedMouseButton = e.getMouseButton();
+        lastPressedElement = clickedElement ? clickedElement->weak_from_this() : std::weak_ptr<UIElement>{};
+
+        return handled;
     }
 
     bool UICanvas::handleMouseUp(const MouseButtonReleasedEvent& e) {

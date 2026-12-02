@@ -301,6 +301,31 @@ namespace Axiom {
         return (boxHeight + capHeight) * 0.5f - ascender;
     }
 
+    std::string UIRenderer::truncateText(const std::string& text, float maxWidth, float fontSize) {
+        if (calculateTextWidth(text, fontSize) <= maxWidth) {
+            return text;
+        }
+
+        const std::string ellipsis = "..."; // the font atlas is ASCII-only
+        const float ellipsisWidth = calculateTextWidth(ellipsis, fontSize);
+        if (ellipsisWidth > maxWidth) {
+            return "";
+        }
+
+        // Binary search for the longest prefix that still fits together with the ellipsis.
+        size_t low = 0;
+        size_t high = text.size();
+        while (low < high) {
+            const size_t mid = (low + high + 1) / 2;
+            if (calculateTextWidth(text.substr(0, mid), fontSize) + ellipsisWidth <= maxWidth) {
+                low = mid;
+            } else {
+                high = mid - 1;
+            }
+        }
+        return text.substr(0, low) + ellipsis;
+    }
+
     float UIRenderer::calculateTextHeight(float fontSize) {
         const auto& asciiAtlas = openSansFont.getAsciiAtlas();
         const float pixelSize = fontSize;

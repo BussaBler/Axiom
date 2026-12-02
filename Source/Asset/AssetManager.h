@@ -75,14 +75,20 @@ namespace Axiom {
         Buffer* getGlobalVertexBuffer() { return globalVertexBuffer.get(); }
         Buffer* getGlobalIndexBuffer() { return globalIndexBuffer.get(); }
 
-        const AssetMetadata& getMetadata(UUID handle) {
+        UUID getUUID(const std::filesystem::path& path) const {
+            if (!assetHandles.contains(path.generic_string())) {
+                return UUID();
+            }
+            return assetHandles.at(path.generic_string());
+        }
+        const AssetMetadata& getMetadata(UUID handle) const {
             static AssetMetadata nullMeta;
             if (!handle.isValid() || registry.find(handle) == registry.end()) {
                 return nullMeta;
             }
             return registry.at(handle);
         }
-        bool isAssetRegistered(UUID handle) {
+        bool isAssetRegistered(UUID handle) const {
             if (!handle.isValid()) {
                 return false;
             }
@@ -90,7 +96,7 @@ namespace Axiom {
             return registry.find(handle) != registry.end();
         }
 
-        std::vector<UUID> getAssetsByType(AssetType type) {
+        std::vector<UUID> getAssetsByType(AssetType type) const {
             std::vector<UUID> handles;
             for (const auto& [handle, meta] : registry) {
                 if (meta.type == type) {
@@ -100,18 +106,22 @@ namespace Axiom {
             return handles;
         }
 
-        inline UUID getDefaultTextureHandle() { return DEFAULT_TEXTURE_HANDLE; }
-        inline std::shared_ptr<TextureAsset> getDefaultTexture() { return std::static_pointer_cast<TextureAsset>(loadedAssets[DEFAULT_TEXTURE_HANDLE]); }
-        inline std::shared_ptr<MaterialAsset> getDefaultMaterial() { return std::static_pointer_cast<MaterialAsset>(loadedAssets[DEFAULT_MATERIAL_HANDLE]); }
-        inline std::shared_ptr<MeshAsset> getDefaultMesh() { return std::static_pointer_cast<MeshAsset>(loadedAssets[DEFAULT_MESH_HANDLE]); }
-        inline std::shared_ptr<ShaderAsset> getErrorShader() { return std::static_pointer_cast<ShaderAsset>(loadedAssets[ERROR_SHADER_HANDLE]); }
-        inline std::shared_ptr<ShaderAsset> getBuiltInShader(const std::string& name) {
+        inline UUID getDefaultTextureHandle() const { return DEFAULT_TEXTURE_HANDLE; }
+        inline std::shared_ptr<TextureAsset> getDefaultTexture() const {
+            return std::static_pointer_cast<TextureAsset>(loadedAssets.at(DEFAULT_TEXTURE_HANDLE));
+        }
+        inline std::shared_ptr<MaterialAsset> getDefaultMaterial() const {
+            return std::static_pointer_cast<MaterialAsset>(loadedAssets.at(DEFAULT_MATERIAL_HANDLE));
+        }
+        inline std::shared_ptr<MeshAsset> getDefaultMesh() const { return std::static_pointer_cast<MeshAsset>(loadedAssets.at(DEFAULT_MESH_HANDLE)); }
+        inline std::shared_ptr<ShaderAsset> getErrorShader() const { return std::static_pointer_cast<ShaderAsset>(loadedAssets.at(ERROR_SHADER_HANDLE)); }
+        inline std::shared_ptr<ShaderAsset> getBuiltInShader(const std::string& name) const {
             auto it = builtinShaders.find(name);
             if (it == builtinShaders.end()) {
                 AX_CORE_LOG_ERROR("{} is not a BuiltIn Shader", name);
                 return nullptr;
             }
-            return std::static_pointer_cast<ShaderAsset>(loadedAssets[builtinShaders[name]]);
+            return std::static_pointer_cast<ShaderAsset>(loadedAssets.at(builtinShaders.at(name)));
         }
 
         void serializeManifest(const std::filesystem::path& manifestPath, const std::string& vfsFilter);

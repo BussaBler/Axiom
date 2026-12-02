@@ -7,6 +7,24 @@
 #include <cstdint>
 
 namespace Axiom {
+    static LPCTSTR toWin32CursorId(CursorType cursor) {
+        switch (cursor) {
+        case CursorType::IBeam:
+            return IDC_IBEAM;
+        case CursorType::Hand:
+            return IDC_HAND;
+        case CursorType::ResizeHorizontal:
+            return IDC_SIZEWE;
+        case CursorType::ResizeVertical:
+            return IDC_SIZENS;
+        case CursorType::NotAllowed:
+            return IDC_NO;
+        case CursorType::Arrow:
+        default:
+            return IDC_ARROW;
+        }
+    }
+
     LRESULT CALLBACK Win32Window::windowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         WindowData* wData = reinterpret_cast<WindowData*>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
         float dpiScale = 1.0f;
@@ -79,6 +97,13 @@ namespace Axiom {
             float logicalY = static_cast<float>(HIWORD(lParam)) / dpiScale;
             MouseMovedEvent e(logicalX, logicalY);
             wData->eventCallback(e);
+            break;
+        }
+        case WM_SETCURSOR: {
+            if (wData && LOWORD(lParam) == HTCLIENT) {
+                SetCursor(LoadCursor(nullptr, toWin32CursorId(wData->cursor)));
+                return TRUE;
+            }
             break;
         }
         case WM_DESTROY:
@@ -168,5 +193,23 @@ namespace Axiom {
 
     void Win32Window::setVSync(bool enabled) {
         data.vSync = enabled;
+    }
+
+    void Win32Window::setCursor(CursorType cursor) {
+        if (data.cursor == cursor) {
+            return;
+        }
+
+        data.cursor = cursor;
+        POINT point;
+        GetCursorPos(&point);
+        if (WindowFromPoint(point) == window) {
+            ScreenToClient(window, &point);
+            RECT client;
+            GetClientRect(window, &client);
+            if (PtInRect(&client, point)) {
+                SetCursor(LoadCursor(nullptr, toWin32CursorId(cursor)));
+            }
+        }
     }
 } // namespace Axiom

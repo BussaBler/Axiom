@@ -129,11 +129,15 @@ namespace Axiom {
                 continue;
             }
 
-            registry[UUID(uuidValue)] = AssetMetadata{
+            const std::string filePath = path->get<std::string>();
+            const UUID uuid(uuidValue);
+
+            registry[uuid] = AssetMetadata{
                 .name = name->get<std::string>(),
                 .type = static_cast<AssetType>(type->get<int64_t>()),
-                .filePath = path->get<std::string>(),
+                .filePath = filePath,
             };
+            assetHandles[filePath] = uuid;
         }
     }
 
@@ -334,12 +338,13 @@ namespace Axiom {
     }
 
     std::shared_ptr<Asset> AssetManager::loadTexture(const std::filesystem::path& path, UUID uuid) {
+        std::filesystem::path resolvedPath = FileSystem::resolvePath(path);
         std::shared_ptr<TextureAsset> textureAsset = std::make_shared<TextureAsset>(uuid, path.filename().string(), nullptr);
         textureAsset->setState(AssetState::Loading);
         loadedAssets[uuid] = textureAsset;
 
-        std::thread([this, path, textureAsset]() {
-            auto imageResult = AxImageLoader::loadImage(path, 4);
+        std::thread([this, resolvedPath, textureAsset]() {
+            auto imageResult = AxImageLoader::loadImage(resolvedPath, 4);
             if (!imageResult.has_value()) {
                 AX_CORE_LOG_ERROR("Failed to load texture({}): {}", uint64_t(textureAsset->getHandle()), imageResult.error());
                 textureAsset->setState(AssetState::Failed);

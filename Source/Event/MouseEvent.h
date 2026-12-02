@@ -25,10 +25,12 @@ namespace Axiom {
 
     class MouseScrolledEvent : public Event {
       public:
-        MouseScrolledEvent(float xOffset, float yOffset) : xOffset(xOffset), yOffset(yOffset) {}
+        // precise = the offsets are in pixels (trackpad); otherwise they are wheel steps.
+        MouseScrolledEvent(float xOffset, float yOffset, bool precise = false) : xOffset(xOffset), yOffset(yOffset), precise(precise) {}
 
         float getXOffset() const { return xOffset; }
         float getYOffset() const { return yOffset; }
+        bool isPrecise() const { return precise; }
         std::string toString() const override {
             std::stringstream ss;
             ss << "MouseScrolledEvent: " << xOffset << ", " << yOffset;
@@ -39,6 +41,7 @@ namespace Axiom {
         EVENT_CLASS_CATEGORY(EventCategory::EventCategoryMouse | EventCategory::EventCategoryApplicationInput)
       private:
         float xOffset, yOffset;
+        bool precise;
     };
 
     class MouseButtonEvent : public Event {

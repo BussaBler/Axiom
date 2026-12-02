@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/Window.h"
 #include "Event/KeyCodes.h"
 #include "Math/Color.h"
 #include "Math/Vec.h"
@@ -136,6 +137,8 @@ namespace Axiom {
         }
 
         bool isFocusable() const override { return true; }
+
+        CursorType getCursor() const override { return CursorType::ResizeHorizontal; }
 
         UIScalarField<T>& setDragSpeed(float speed) {
             dragSpeed = speed;

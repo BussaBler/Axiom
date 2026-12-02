@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Core/Window.h"
+#include "Event/KeyCodes.h"
 #include "Event/MouseEvent.h"
 #include "Math/Vec.h"
 #include "UI/UIContainer.h"
@@ -26,6 +28,13 @@ namespace Axiom {
         void clearFocus() { setFocus(nullptr); }
         bool hasFocus() const { return !focused.expired(); }
 
+        CursorType getRequestedCursor() {
+            if (!hovered.expired()) {
+                return hovered.lock()->getCursor();
+            }
+            return UIElement::getCursor();
+        }
+
       private:
         bool handleMouseMove(const MouseMovedEvent& event);
         bool handleMouseDown(const MouseButtonPressedEvent& event);
@@ -37,6 +46,9 @@ namespace Axiom {
         static UIElement* findFocusable(UIElement* start);
 
       private:
+        static constexpr auto DOUBLE_CLICK_TIME = std::chrono::milliseconds(400);
+        static constexpr float DOUBLE_CLICK_DISTANCE = 4.0f;
+
         std::shared_ptr<UIElement> activePopup = nullptr;
         Math::Vec2 popupPos;
         UIContext currentContext;
@@ -49,5 +61,10 @@ namespace Axiom {
         std::weak_ptr<UIElement> hovered;
         std::weak_ptr<UIElement> focused;
         std::weak_ptr<UIElement> captured;
+
+        std::chrono::steady_clock::time_point lastClickTime{};
+        std::weak_ptr<UIElement> lastPressedElement;
+        KeyCode lastPressedMouseButton = KeyCode::None;
+        Math::Vec2 lastClickPos;
     };
 } // namespace Axiom

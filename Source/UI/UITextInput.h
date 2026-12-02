@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/Window.h"
 #include "UI/UIElement.h"
 
 #include <functional>
@@ -24,6 +25,8 @@ namespace Axiom {
 
         void onFocusChanged(bool focused) override;
         bool isFocusable() const override { return true; }
+
+        CursorType getCursor() const override { return CursorType::IBeam; }
 
         UITextInput& setValueSetter(std::function<void(const std::string&)> setter) {
             valueSetter = std::move(setter);

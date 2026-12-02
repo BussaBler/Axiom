@@ -27,6 +27,7 @@ namespace Axiom {
         void setEventCallback(const EventCallback& callback) override { data.eventCallback = callback; }
         void setVSync(bool enabled) override;
         bool isVSync() const override { return data.vSync; }
+        void setCursor(CursorType cursor) override;
 
         void* getNativeWindow() override { return window; }
         void* getNativeDisplay() const override { return hInstance; }

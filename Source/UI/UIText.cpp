@@ -17,7 +17,8 @@ namespace Axiom {
         }
 
         const float yOffset = context.renderer->getCenteredTextOffset(arrangedSize.y(), context.theme->fontSize);
-        context.renderer->addText(text, arrangedPosition + Math::Vec2(0.0f, yOffset), context.theme->fontSize,
+        const std::string shown = truncate ? context.renderer->truncateText(text, arrangedSize.x(), context.theme->fontSize) : text;
+        context.renderer->addText(shown, arrangedPosition + Math::Vec2(0.0f, yOffset), context.theme->fontSize,
                                   textColor.value_or(context.theme->textPrimary), context.layer);
     }
 } // namespace Axiom

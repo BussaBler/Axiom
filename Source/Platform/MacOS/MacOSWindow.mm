@@ -1,6 +1,7 @@
 #include "Event/ApplicationEvent.h"
 #include "axpch.h"
 #include "MacOSWindow.h"
+#include <AppKit/AppKit.h>
 #include <Cocoa/Cocoa.h>
 #include <CoreFoundation/CFBase.h>
 #include <Foundation/Foundation.h>
@@ -156,6 +157,18 @@ namespace Axiom {
             case 2: return KeyCode::MiddleButton;
             default: return KeyCode::None;
         }
+    }
+}
+
+static NSCursor* toNSCursor(Axiom::CursorType cursor) {
+    switch (cursor) {
+    case Axiom::CursorType::IBeam:            return [NSCursor IBeamCursor];
+    case Axiom::CursorType::Hand:             return [NSCursor pointingHandCursor];
+    case Axiom::CursorType::ResizeHorizontal: return [NSCursor resizeLeftRightCursor];
+    case Axiom::CursorType::ResizeVertical:   return [NSCursor resizeUpDownCursor];
+    case Axiom::CursorType::NotAllowed:       return [NSCursor operationNotAllowedCursor];
+    case Axiom::CursorType::Arrow:
+    default:                                  return [NSCursor arrowCursor];
     }
 }
 
@@ -328,7 +341,7 @@ namespace Axiom {
     CGFloat deltaX = [event scrollingDeltaX];
     CGFloat deltaY = [event scrollingDeltaY];
 
-    Axiom::MouseScrolledEvent scrollEvent(deltaX, deltaY);
+    Axiom::MouseScrolledEvent scrollEvent(deltaX, deltaY, [event hasPreciseScrollingDeltas]);
     _wData->eventCallback(scrollEvent);
 }
 
@@ -340,10 +353,14 @@ namespace Axiom {
         trackingArea = nil;
     }
 
-    NSTrackingAreaOptions options = (NSTrackingActiveAlways | NSTrackingInVisibleRect | NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved);
+    NSTrackingAreaOptions options = (NSTrackingActiveAlways | NSTrackingInVisibleRect | NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingCursorUpdate | NSTrackingActiveInKeyWindow);
 
     trackingArea = [[NSTrackingArea alloc] initWithRect:[self bounds] options:options owner:self userInfo:nil];
     [self addTrackingArea:trackingArea];
+}
+
+- (void)cursorUpdate:(NSEvent*)event {
+    [toNSCursor(_wData->cursor) set];
 }
 @end
 
@@ -443,6 +460,18 @@ namespace Axiom {
 
     void MacOSWindow::setVSync(bool enabled) {
 
+    }
+
+    void MacOSWindow::setCursor(CursorType cursor) {
+        if (data.cursor == cursor) {
+            return;
+        }
+        data.cursor = cursor;
+
+        NSPoint mouse = [view convertPoint:[window mouseLocationOutsideOfEventStream] fromView:nil];
+        if (NSPointInRect(mouse, [view bounds])) {
+            [toNSCursor(cursor) set];
+        }
     }
 
     void* MacOSWindow::getMetalLayer() const {
