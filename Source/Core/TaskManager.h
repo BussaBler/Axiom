@@ -15,6 +15,8 @@ namespace Axiom {
         TaskManager();
         ~TaskManager();
 
+        void shutdown();
+
         void submitToMain(std::function<void()> task);
         void submitToWorker(std::function<void()> job);
 

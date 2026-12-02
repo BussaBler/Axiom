@@ -43,6 +43,13 @@ namespace Axiom {
         workers.clear();
     }
 
+    void TaskManager::shutdown() {
+        for (auto& worker : workers) {
+            worker.request_stop();
+        }
+        workers.clear();
+    }
+
     void TaskManager::submitToMain(std::function<void()> task) {
         std::scoped_lock lock(mainThreadMutex);
         mainTasksQueue.push_back(std::move(task));

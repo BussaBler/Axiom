@@ -206,5 +206,6 @@ namespace Axiom {
             processLayerActions();
         }
         rhi->waitIdle();
+        taskManager->shutdown();
     }
 } // namespace Axiom
