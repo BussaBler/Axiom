@@ -1,0 +1,25 @@
+#ifndef AX_SURFACE_AXSINC
+#define AX_SURFACE_AXSINC
+
+struct SurfaceInput {
+    vec3 worldPosition;
+    vec3 normal;
+    vec2 uv;
+};
+struct SurfaceData {
+    vec3 albedo;
+    vec3 normal;
+    float alpha;
+    vec3 emission;
+};
+
+SurfaceData defaultSurface(SurfaceInput surfaceInput) {
+    SurfaceData s;
+    s.albedo = vec3(1.0);
+    s.normal = surfaceInput.normal;
+    s.alpha = 1.0;
+    s.emission = vec3(0.0);
+    return s;
+}
+
+#endif

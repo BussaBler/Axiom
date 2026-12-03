@@ -2,6 +2,7 @@
 
 #include "UI/UICanvas.h"
 
+#include "Core/Window.h"
 #include "Event/ApplicationEvent.h"
 #include "Event/Event.h"
 #include "Event/KeyEvent.h"
@@ -68,6 +69,47 @@ namespace Axiom {
             activePopup->onRender(popupContext, scissorRect);
             context.renderer->popScissorRect(popupContext.layer);
         }
+        if (isDragging) {
+            UIContext dragContext = context;
+            dragContext.layer += 2;
+
+            const UITheme& theme = *context.theme;
+            constexpr float PADDING = 6.0f;
+            constexpr float ICON_SIZE = 24.0f;
+            constexpr float MAX_LABEL_WIDTH = 200.0f;
+
+            const std::string label = context.renderer->truncateText(currentPayload.label, MAX_LABEL_WIDTH, theme.fontSize);
+            const float labelWidth = context.renderer->calculateTextWidth(label, theme.fontSize);
+            const float iconWidth = currentPayload.icon ? ICON_SIZE + PADDING : 0.0f;
+            const float contentHeight = std::max(currentPayload.icon ? ICON_SIZE : 0.0f, context.renderer->calculateTextHeight(theme.fontSize));
+            const Math::Vec2 size(PADDING + iconWidth + labelWidth + PADDING, PADDING + contentHeight + PADDING);
+
+            Math::Vec2 position = lastMousePos + Math::Vec2(12.0f, 12.0f);
+            const Math::Vec2 windowEnd = scissorRect.getPos() + scissorRect.getSize();
+            if (position.x() + size.x() > windowEnd.x()) {
+                position.x() = lastMousePos.x() - 12.0f - size.x();
+            }
+            if (position.y() + size.y() > windowEnd.y()) {
+                position.y() = lastMousePos.y() - 12.0f - size.y();
+            }
+
+            context.renderer->pushScissorRect(scissorRect, dragContext.layer);
+
+            Color background = theme.panelBackgroundColor;
+            background.a() = 0.92f;
+            context.renderer->addBasicQuad(position, size, background, theme.borderRadius, dragContext.layer);
+
+            float x = position.x() + PADDING;
+            if (currentPayload.icon) {
+                const float iconY = position.y() + (size.y() - ICON_SIZE) * 0.5f;
+                context.renderer->addImageQuad(Math::Vec2(x, iconY), Math::Vec2(ICON_SIZE), currentPayload.icon, dragContext.layer);
+                x += ICON_SIZE + PADDING;
+            }
+            const float textY = position.y() + context.renderer->getCenteredTextOffset(size.y(), theme.fontSize);
+            context.renderer->addText(label, Math::Vec2(x, textY), theme.fontSize, theme.textPrimary, dragContext.layer);
+
+            context.renderer->popScissorRect(dragContext.layer);
+        }
     }
 
     void UICanvas::openPopup(std::shared_ptr<UIElement> popup, const Math::Vec2& position) {
@@ -84,8 +126,6 @@ namespace Axiom {
 
     void UICanvas::updateLayout(const UIContext& context, const Math::Vec2& position, const Math::Vec2& size) {
         if (needsUpdate || lastPos != position || lastSize != size) {
-            // Cleared before laying out: an element can call invalidateLayout() during arrange
-            // (e.g. UIWrapBox when its width changed) and get another pass next frame.
             needsUpdate = false;
             measure(context);
             arrange(context, position, size);
@@ -98,9 +138,29 @@ namespace Axiom {
     bool UICanvas::handleMouseMove(const MouseMovedEvent& e) {
         const Math::Vec2 p(e.getMouseX(), e.getMouseY());
         lastMousePos = p;
+
+        if (isDragging) {
+            UIElement* target = bubble(hitTest(p), [&](UIElement& element) { return element.canAcceptDrop(currentPayload); });
+            updateDragTarget(target);
+            return true;
+        }
+
         updateHover(hitTest(p));
 
         if (std::shared_ptr<UIElement> target = captured.lock()) {
+            if (!dragChecked && Math::distance(lastClickPos, p) >= DRAG_THRESHOLD_DISTANCE) {
+                dragChecked = true;
+                if (auto payload = target->beginDrag()) {
+                    isDragging = true;
+                    currentPayload = std::move(*payload);
+                    target->onCaptureLost();
+                    captured.reset();
+                    updateHover(nullptr);
+                    UIElement* dragTarget = bubble(hitTest(p), [&](UIElement& element) { return element.canAcceptDrop(currentPayload); });
+                    updateDragTarget(dragTarget);
+                    return true;
+                }
+            }
             return target->onMouseMove(e);
         }
         return bubble(hovered.lock().get(), [&](UIElement& element) { return element.onMouseMove(e); }) != nullptr;
@@ -113,6 +173,8 @@ namespace Axiom {
             lastClickTime = {};
             return true;
         }
+
+        dragChecked = false;
 
         UIElement* target = hitTest(p);
         UIElement* handler = bubble(target, [&](UIElement& el) { return el.onMouseDown(e); });
@@ -142,6 +204,19 @@ namespace Axiom {
     }
 
     bool UICanvas::handleMouseUp(const MouseButtonReleasedEvent& e) {
+        if (isDragging) {
+            if (auto target = currentDragTarget.lock()) {
+                target->onDragLeave();
+                target->onDrop(currentPayload);
+            }
+            currentPayload = {};
+            currentDragTarget.reset();
+            isDragging = false;
+            requestedCursor = CursorType::Arrow;
+            updateHover(hitTest(Math::Vec2(e.getMouseX(), e.getMouseY())));
+            return true;
+        }
+
         if (auto target = captured.lock()) {
             captured.reset();
             return target->onMouseUp(e);
@@ -170,6 +245,23 @@ namespace Axiom {
             e->onHoverChanged(true);
         }
         hovered = newHovered ? newHovered->weak_from_this() : std::weak_ptr<UIElement>{};
+    }
+
+    void UICanvas::updateDragTarget(UIElement* target) {
+        std::shared_ptr<UIElement> previous = currentDragTarget.lock();
+
+        if (target != previous.get()) {
+            if (previous) {
+                previous->onDragLeave();
+            }
+            if (target) {
+                target->onDragEnter();
+                currentDragTarget = target->weak_from_this();
+            } else {
+                currentDragTarget.reset();
+            }
+        }
+        requestedCursor = target ? CursorType::Arrow : CursorType::NotAllowed;
     }
 
     void UICanvas::setFocus(UIElement* element) {

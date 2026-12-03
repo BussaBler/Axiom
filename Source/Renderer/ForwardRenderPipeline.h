@@ -2,7 +2,6 @@
 #include "Asset/AssetManager.h"
 #include "Asset/MaterialAsset.h"
 #include "Asset/MeshAsset.h"
-#include "Math/Color.h"
 #include "Math/Mat.h"
 #include "Math/Vec.h"
 #include "Renderer/Buffer.h"
@@ -16,10 +15,13 @@
 #include "Renderer/RenderPipeline.h"
 #include "Renderer/ResourceLayout.h"
 #include "Renderer/ResourceSet.h"
+#include "Renderer/Sampler.h"
+#include "Renderer/ShaderCache.h"
 #include "Renderer/Texture.h"
 #include "Renderer/TextureRegistry.h"
 #include "Scene/Scene.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -30,8 +32,21 @@ namespace Axiom {
         Scene* scene;
         RGTextureHandle colorBuffer;
         RGTextureHandle depthBuffer;
+        RGTextureHandle shadowMap;
         uint32_t viewportIndex = 0;
         Math::Vec3 gizmoPosition = Math::Vec3::zero();
+    };
+
+    struct OpaquePassData {
+        RGTextureHandle renderTarget;
+        RGTextureHandle depthTarget;
+        RGTextureHandle shadowMap;
+        uint32_t viewportIndex = 0;
+    };
+
+    struct ShadowPassData {
+        RGTextureHandle shadowMap;
+        uint32_t viewportIndex = 0;
     };
 
     struct GizmosPassData {
@@ -44,7 +59,8 @@ namespace Axiom {
 
     class ForwardRenderPipeline : public RenderPipeline {
       public:
-        ForwardRenderPipeline(RenderHardwareInterface& rhi, AssetManager& assetManager, TextureRegistry& textureRegistry, PSOManager& psoManager);
+        ForwardRenderPipeline(RenderHardwareInterface& rhi, AssetManager& assetManager, ShaderCache& shaderCache, PSOManager& psoManager,
+                              TextureRegistry& textureRegistry);
         ~ForwardRenderPipeline();
 
         void beginFrame() override;
@@ -54,17 +70,22 @@ namespace Axiom {
 
       private:
         void createGlobalData();
+        void createShadowPassData();
         void createOpaquePassData();
         void createSpritePassData();
         void createSkyboxPassData();
         void createWorldGridPassData();
         void createGizmosPassData();
 
-        void opaquePass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer, uint32_t viewportIndex);
+        void updateGlobalData(const RenderContext& context, uint32_t viewportIndex);
+        void collectDrawList(Scene* scene, uint32_t viewportIndex);
+        void drawScene(CommandBuffer* commandBuffer, uint32_t viewportIndex, ShaderPass pass, Format colorFormat, Format depthFormat);
+
+        void shadowPass(const Texture* shadowMap, CommandBuffer* commandBuffer, uint32_t viewportIndex);
+        void opaquePass(const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer, uint32_t viewportIndex);
         void spritePass(Scene* scene, const Texture* renderTarget, const Texture* depthtarget, CommandBuffer* commandBuffer, uint32_t viewportIndex);
         void skyboxPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer);
         void transparentPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer);
-        void shadowPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer);
         void worldGridPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer);
         void gizmosPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer, const Math::Vec3& gizmoPosition);
 
@@ -74,12 +95,14 @@ namespace Axiom {
         struct GlobalData {
             Math::Mat4 viewMatrix = Math::Mat4::identity();
             Math::Mat4 projectionMatrix = Math::Mat4::identity();
-            alignas(16) Math::Vec3 cameraPosition = Math::Vec3::zero();
-
-            Color ambientColor = Color::white();
-            alignas(16) Math::Vec3 mainLightDirection = Math::Vec3(0.0f, 1.0f, 0.0f);
-            Color mainLightColor = Color::white();
+            Math::Vec4 cameraPosition = Math::Vec4(0.0f, 0.0f, 0.0f, 1.0f);
+            Math::Vec4 ambientColor = Math::Vec4(0.15f, 0.15f, 0.15f, 1.0f);
+            Math::Vec4 mainLightDirection = Math::Vec4(0.0f, -1.0f, 0.0f, 0.0f);
+            Math::Vec4 mainLightColor = Math::Vec4(1.0f, 1.0f, 1.0f, 1.0f);
+            Math::Mat4 lightViewProjection = Math::Mat4::identity();
+            Math::Vec4 shadowParams = Math::Vec4(0.0f, 0.0f, 0.0f, 0.0f);
         };
+        static_assert(sizeof(GlobalData) == 272, "GlobalData must match the std140 layout of ViewData in Common.axsinc");
 
         struct DrawCommand {
             Math::Mat4 model = Math::Mat4::identity();
@@ -100,11 +123,23 @@ namespace Axiom {
         static constexpr uint8_t MAX_VIEWPORTS = 10;
         static constexpr uint32_t MAX_INSTANCES_PER_FRAME = 10000;
         static constexpr uint32_t MAX_SPRITE_INSTANCES_PER_FRAME = 1000;
+        static constexpr uint32_t SHADOW_MAP_SIZE = 2048;
+        static constexpr float SHADOW_DISTANCE = 25.0f;
+        static constexpr float SHADOW_CASTER_EXTENSION = 50.0f;
+        static constexpr float SHADOW_DEPTH_BIAS = 0.0005f;
+        static constexpr float SHADOW_SLOPE_BIAS = 2.0f;
+        static constexpr float SHADOW_NORMAL_OFFSET_TEXELS = 1.5f;
+
+        struct ViewDrawData {
+            std::vector<DrawCommand> drawList;
+            uint32_t instanceOffset = 0;
+        };
 
         RenderHardwareInterface& rhi;
         AssetManager& assetManager;
-        TextureRegistry& textureRegistry;
+        ShaderCache& shaderCache;
         PSOManager& psoManager;
+        TextureRegistry& textureRegistry;
 
         uint32_t globalDataAllocations = 0;
         uint32_t totalInstanceCount = 0;
@@ -114,6 +149,14 @@ namespace Axiom {
         std::unique_ptr<ResourceLayout> globalDataResourceLayout;
         std::vector<std::unique_ptr<ResourceSet>> globalDataResourceSets;
         std::vector<std::unique_ptr<Buffer>> globalDataBuffers;
+
+        std::array<ViewDrawData, MAX_VIEWPORTS> viewDrawData;
+
+        RenderPass shadowRenderPass;
+        std::vector<std::unique_ptr<Texture>> shadowMaps;
+        std::unique_ptr<Sampler> shadowSampler;
+        std::unique_ptr<ResourceLayout> lightingResourceLayout;
+        std::vector<std::unique_ptr<ResourceSet>> lightingResourceSets;
 
         RenderPass opaqueRenderPass;
         std::unique_ptr<ResourceLayout> instanceResourceLayout;

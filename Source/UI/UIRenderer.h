@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Asset/AssetManager.h"
-#include "Asset/ShaderAsset.h"
 #include "Core/Window.h"
 #include "Font.h"
 #include "Math/AxMath.h"
@@ -10,6 +9,7 @@
 #include "Renderer/Pipeline.h"
 #include "Renderer/RenderGraph.h"
 #include "Renderer/RenderHardwareInterface.h"
+#include "Renderer/ShaderCache.h"
 #include "UIVertex.h"
 
 #include <array>
@@ -25,7 +25,7 @@ namespace Axiom {
 
     class UIRenderer {
       public:
-        UIRenderer(RenderHardwareInterface& rhi, Window& window, AssetManager& assetManager, TextureRegistry& textureRegistry);
+        UIRenderer(RenderHardwareInterface& rhi, Window& window, AssetManager& assetManager, ShaderCache& shaderCache, TextureRegistry& textureRegistry);
         ~UIRenderer() = default;
 
         UIRenderer(const UIRenderer&) = delete;
@@ -52,7 +52,7 @@ namespace Axiom {
         inline Font& getFont() { return openSansFont; }
 
       public:
-        static constexpr uint8_t MAX_RENDER_LAYERS = 4;
+        static constexpr uint8_t MAX_RENDER_LAYERS = 8;
         static constexpr uint32_t MAX_IMAGES_PER_FRAME = 32;
 
       private:
@@ -91,13 +91,13 @@ namespace Axiom {
         RenderHardwareInterface& rhi;
         Window& window;
         AssetManager& assetManager;
+        ShaderCache& shaderCache;
         TextureRegistry& textureRegistry;
 
         Font openSansFont{"axiom://Packages/Fonts/OpenSans-SemiBold.ttf"};
         std::shared_ptr<Texture> fontAtlasTexture = nullptr;
         uint32_t fontAtlasSlot = 0;
 
-        std::shared_ptr<ShaderAsset> shader = nullptr;
         std::unique_ptr<Pipeline> pipeline = nullptr;
 
         std::array<DrawList, MAX_RENDER_LAYERS> drawLists;

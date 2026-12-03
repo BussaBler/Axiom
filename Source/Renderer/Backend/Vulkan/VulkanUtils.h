@@ -277,6 +277,29 @@ namespace Axiom {
         }
     }
 
+    inline Vk::CompareOp axToVkCompareOp(CompareOp op) {
+        switch (op) {
+        case CompareOp::Never:
+            return Vk::CompareOp::eNever;
+        case CompareOp::Less:
+            return Vk::CompareOp::eLess;
+        case CompareOp::Equal:
+            return Vk::CompareOp::eEqual;
+        case CompareOp::LessEqual:
+            return Vk::CompareOp::eLessOrEqual;
+        case CompareOp::Greater:
+            return Vk::CompareOp::eGreater;
+        case CompareOp::NotEqual:
+            return Vk::CompareOp::eNotEqual;
+        case CompareOp::GreaterEqual:
+            return Vk::CompareOp::eGreaterOrEqual;
+        case CompareOp::Always:
+            return Vk::CompareOp::eAlways;
+        default:
+            return Vk::CompareOp::eNever;
+        }
+    }
+
     inline Vk::SamplerMipmapMode axToVkMipmapMode(SamplerFilterMode mode) {
         switch (mode) {
         case SamplerFilterMode::Linear:

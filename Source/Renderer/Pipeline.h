@@ -54,6 +54,10 @@ namespace Axiom {
             bool enableDepthTest = true;
             bool enableDepthWrite = true;
 
+            float depthBiasConstant = 0.0f;
+            float depthBiasSlope = 0.0f;
+            float depthBiasClamp = 0.0f;
+
             std::vector<Format> colorAttachmentFormats;
             Format depthAttachmentFormat = Format::Undefined;
 
@@ -62,7 +66,8 @@ namespace Axiom {
             bool operator==(const Pipeline::CreateInfo& other) const noexcept {
                 return shader == other.shader && topology == other.topology && polygonMode == other.polygonMode && cullMode == other.cullMode &&
                        frontFaceClockwise == other.frontFaceClockwise && enableBlending == other.enableBlending && enableDepthTest == other.enableDepthTest &&
-                       enableDepthWrite == other.enableDepthWrite && depthAttachmentFormat == other.depthAttachmentFormat &&
+                       enableDepthWrite == other.enableDepthWrite && depthBiasConstant == other.depthBiasConstant &&
+                       depthBiasSlope == other.depthBiasSlope && depthBiasClamp == other.depthBiasClamp && depthAttachmentFormat == other.depthAttachmentFormat &&
                        vertexBindings == other.vertexBindings && vertexAttributes == other.vertexAttributes &&
                        colorAttachmentFormats == other.colorAttachmentFormats && resourceLayouts == other.resourceLayouts;
             }
@@ -73,10 +78,12 @@ namespace Axiom {
     };
 } // namespace Axiom
 
-template <class T> inline void hashCombine(size_t& seed, const T& v) {
-    std::hash<T> hasher;
-    seed ^= hasher(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
-}
+namespace {
+    template <class T> inline void hashCombine(size_t& seed, const T& v) {
+        std::hash<T> hasher;
+        seed ^= hasher(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+    }
+} // namespace
 
 namespace std {
     template <> struct hash<Axiom::Pipeline::CreateInfo> {
@@ -90,6 +97,9 @@ namespace std {
             hashCombine(seed, spec.enableBlending);
             hashCombine(seed, spec.enableDepthTest);
             hashCombine(seed, spec.enableDepthWrite);
+            hashCombine(seed, spec.depthBiasConstant);
+            hashCombine(seed, spec.depthBiasSlope);
+            hashCombine(seed, spec.depthBiasClamp);
             hashCombine(seed, static_cast<uint32_t>(spec.depthAttachmentFormat));
 
             for (const auto& binding : spec.vertexBindings) {

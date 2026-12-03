@@ -29,6 +29,7 @@
 #include "UI/UICanvas.h"
 #include "UI/UICheckbox.h"
 #include "UI/UICollapsableGroup.h"
+#include "UI/UIDropZone.h"
 #include "UI/UIDropdown.h"
 #include "UI/UIElement.h"
 #include "UI/UIHorizontalBox.h"

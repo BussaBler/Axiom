@@ -266,6 +266,29 @@ namespace Axiom {
         }
     }
 
+    inline MTL::CompareFunction axToMetalCompareFunction(CompareOp op) {
+        switch (op) {
+        case CompareOp::Never:
+            return MTL::CompareFunctionNever;
+        case CompareOp::Less:
+            return MTL::CompareFunctionLess;
+        case CompareOp::Equal:
+            return MTL::CompareFunctionEqual;
+        case CompareOp::LessEqual:
+            return MTL::CompareFunctionLessEqual;
+        case CompareOp::Greater:
+            return MTL::CompareFunctionGreater;
+        case CompareOp::NotEqual:
+            return MTL::CompareFunctionNotEqual;
+        case CompareOp::GreaterEqual:
+            return MTL::CompareFunctionGreaterEqual;
+        case CompareOp::Always:
+            return MTL::CompareFunctionAlways;
+        default:
+            return MTL::CompareFunctionNever;
+        }
+    }
+
     inline MTL::SamplerMipFilter axToMetalMipmapFilterMode(SamplerFilterMode filterMode) {
         switch (filterMode) {
         case SamplerFilterMode::Nearest:

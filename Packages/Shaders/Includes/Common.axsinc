@@ -1,0 +1,32 @@
+#ifndef AX_COMMON_AXSINC
+#define AX_COMMON_AXSINC
+
+layout(push_constant) uniform PushConstants {
+    uint viewportIndex;
+    uint instanceOffset;
+} pushConstants;
+
+struct ViewData {
+    mat4 uView;
+    mat4 uProjection;
+    vec4 uCameraPosition;
+    vec4 uAmbientColor;
+    vec4 uDirectionalLightDir;
+    vec4 uDirectionalLightColor;
+    mat4 uLightViewProj;
+    vec4 uShadowParams;
+};
+layout(std140, set = SET_GLOBAL_DATA, binding = BINDING_GLOBAL_DATA) uniform GlobalDataBuffer {
+    ViewData viewports[10];
+} globalDataBuffer;
+#define VIEW globalDataBuffer.viewports[pushConstants.viewportIndex]
+
+#ifdef AX_STAGE_VERTEX
+struct MeshInstance {
+    mat4 model;
+};
+layout(std430, set = 1, binding = 1) readonly buffer InstanceBuffer {
+    MeshInstance instances[];
+};
+#endif
+#endif

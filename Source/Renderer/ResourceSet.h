@@ -12,10 +12,13 @@ namespace Axiom {
     namespace Bindings {
         constexpr uint32_t GlobalDataSet = 0;
         constexpr uint32_t BindlessTextureSet = 2;
+        constexpr uint32_t LightingSet = 3;
 
         constexpr uint32_t GlobalDataBinding = 0;
         constexpr uint32_t BindlessTextureBinding = 0;
         constexpr uint32_t BindlessTextureSamplersBinding = 1;
+        constexpr uint32_t ShadowMapBinding = 0;
+        constexpr uint32_t ShadowSamplerBinding = 1;
     } // namespace Bindings
 
     class ResourceSet {

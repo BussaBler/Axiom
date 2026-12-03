@@ -6,6 +6,7 @@
 #include "Renderer/RenderGraph.h"
 #include "Renderer/RenderHardwareInterface.h"
 #include "Renderer/RenderPipeline.h"
+#include "Renderer/ShaderCache.h"
 #include "Renderer/TextureRegistry.h"
 
 #include <memory>
@@ -14,7 +15,7 @@
 namespace Axiom {
     class SceneRenderer {
       public:
-        SceneRenderer(RenderHardwareInterface& rhi, PSOManager& psoManager, AssetManager& assetManager, TextureRegistry& textureRegistry);
+        SceneRenderer(RenderHardwareInterface& rhi, PSOManager& psoManager, AssetManager& assetManager, ShaderCache& shaderCache, TextureRegistry& textureRegistry);
         ~SceneRenderer() = default;
 
         void beginFrame();

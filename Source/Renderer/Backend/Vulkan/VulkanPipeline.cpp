@@ -39,6 +39,12 @@ namespace Axiom {
         Vk::PipelineRasterizationStateCreateInfo rasterizer({}, Vk::False, Vk::False, axPolygonToVkPolygon(createInfo.polygonMode),
                                                             axCullModeToVkCullMode(createInfo.cullMode), vkFrontFace);
         rasterizer.setLineWidth(1.0f);
+        if (createInfo.depthBiasConstant != 0.0f || createInfo.depthBiasSlope != 0.0f) {
+            rasterizer.setDepthBiasEnable(Vk::True);
+            rasterizer.setDepthBiasConstantFactor(createInfo.depthBiasConstant);
+            rasterizer.setDepthBiasSlopeFactor(createInfo.depthBiasSlope);
+            rasterizer.setDepthBiasClamp(createInfo.depthBiasClamp);
+        }
 
         Vk::PipelineMultisampleStateCreateInfo multisampling({}, Vk::SampleCountFlagBits::e1);
 

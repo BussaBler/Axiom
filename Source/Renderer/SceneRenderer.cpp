@@ -9,9 +9,10 @@
 #include <memory>
 
 namespace Axiom {
-    SceneRenderer::SceneRenderer(RenderHardwareInterface& rhi, PSOManager& psoManager, AssetManager& assetManager, TextureRegistry& textureRegistry)
+    SceneRenderer::SceneRenderer(RenderHardwareInterface& rhi, PSOManager& psoManager, AssetManager& assetManager, ShaderCache& shaderCache,
+                                 TextureRegistry& textureRegistry)
         : rhi(rhi), assetManager(assetManager), textureRegistry(textureRegistry) {
-        frp = std::make_unique<ForwardRenderPipeline>(rhi, assetManager, textureRegistry, psoManager);
+        frp = std::make_unique<ForwardRenderPipeline>(rhi, assetManager, shaderCache, psoManager, textureRegistry);
     }
 
     void SceneRenderer::beginFrame() {

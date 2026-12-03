@@ -10,6 +10,7 @@
 #include "Renderer/RenderHardwareInterface.h"
 #include "TextureAsset.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -115,26 +116,23 @@ namespace Axiom {
         }
         inline std::shared_ptr<MeshAsset> getDefaultMesh() const { return std::static_pointer_cast<MeshAsset>(loadedAssets.at(DEFAULT_MESH_HANDLE)); }
         inline std::shared_ptr<ShaderAsset> getErrorShader() const { return std::static_pointer_cast<ShaderAsset>(loadedAssets.at(ERROR_SHADER_HANDLE)); }
-        inline std::shared_ptr<ShaderAsset> getBuiltInShader(const std::string& name) const {
-            auto it = builtinShaders.find(name);
-            if (it == builtinShaders.end()) {
-                AX_CORE_LOG_ERROR("{} is not a BuiltIn Shader", name);
-                return nullptr;
-            }
-            return std::static_pointer_cast<ShaderAsset>(loadedAssets.at(builtinShaders.at(name)));
-        }
 
         void serializeManifest(const std::filesystem::path& manifestPath, const std::string& vfsFilter);
         void deserializeManifest(const std::filesystem::path& manisfestPath);
 
       private:
         void initDefaultAssets();
-        void registerBuiltInShaders();
 
         std::shared_ptr<Asset> loadTexture(const std::filesystem::path& path, UUID uuid);
         std::shared_ptr<Asset> loadShader(const std::filesystem::path& path, UUID uuid);
         std::shared_ptr<Asset> loadMesh(const std::filesystem::path& path, UUID uuid);
         std::shared_ptr<Asset> loadMaterial(const std::filesystem::path& path, UUID uuid);
+
+      public:
+        static constexpr uint64_t DEFAULT_TEXTURE_HANDLE = 1;
+        static constexpr uint64_t DEFAULT_MATERIAL_HANDLE = 2;
+        static constexpr uint64_t DEFAULT_MESH_HANDLE = 3;
+        static constexpr uint64_t ERROR_SHADER_HANDLE = 4;
 
       private:
         RenderHardwareInterface& rhi;
@@ -148,10 +146,5 @@ namespace Axiom {
         std::unique_ptr<Buffer> globalIndexBuffer;
         uint32_t currentVertexCount = 0;
         uint32_t currentIndexCount = 0;
-
-        inline static const UUID DEFAULT_TEXTURE_HANDLE = 0;
-        inline static const UUID DEFAULT_MATERIAL_HANDLE = 1;
-        inline static const UUID DEFAULT_MESH_HANDLE = 2;
-        inline static const UUID ERROR_SHADER_HANDLE = 3;
     };
 } // namespace Axiom

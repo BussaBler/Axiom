@@ -6,12 +6,15 @@
 #include "Math/AxMath.h"
 #include "Math/Color.h"
 #include "Math/Vec.h"
+#include "Renderer/Texture.h"
 #include "UI/UIEdgeInsets.h"
 #include "UI/UIRenderer.h"
 
+#include <any>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace Axiom {
@@ -59,6 +62,16 @@ namespace Axiom {
 
     class UIElement : public std::enable_shared_from_this<UIElement> {
       public:
+        enum class DragPayloadType { Asset, Entity };
+
+        struct DragPayload {
+            DragPayloadType type;
+            std::string label;
+            std::any data;
+            Texture* icon = nullptr;
+        };
+
+      public:
         UIElement() = default;
         virtual ~UIElement() = default;
 
@@ -77,10 +90,17 @@ namespace Axiom {
         virtual bool onScroll(const MouseScrolledEvent& event) { return false; }
         virtual bool onKeyDown(const KeyPressedEvent& event) { return false; }
         virtual bool onTextInput(const KeyTypedEvent& event) { return false; }
+        virtual void onDragEnter() {}
+        virtual void onDragLeave() {}
+        virtual bool onDrop(const DragPayload& payload) { return false; }
+        virtual void onCaptureLost() {}
 
         virtual bool isFocusable() const { return false; }
         virtual void onHoverChanged(bool hovered) { isHovered = hovered; }
         virtual void onFocusChanged(bool focused) { isFocused = focused; }
+
+        virtual std::optional<DragPayload> beginDrag() { return std::nullopt; }
+        virtual bool canAcceptDrop(const DragPayload& payload) { return false; }
 
         virtual CursorType getCursor() const { return CursorType::Arrow; }
 

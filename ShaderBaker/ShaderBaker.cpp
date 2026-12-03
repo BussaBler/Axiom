@@ -89,6 +89,10 @@ int main(int argc, char** argv) {
         in.read(buffer.data(), size);
         in.close();
 
+        if (buffer.find("#type") == std::string::npos) {
+            continue;
+        }
+
         auto sources = Axiom::ShaderCompiler::split(buffer);
         auto compiled = sources ? compiler.compile(sources.value(), name) : std::unexpected<std::string>(sources.error());
         if (!compiled) {

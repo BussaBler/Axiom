@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,11 @@ namespace Axiom {
     struct ShaderSources {
         std::string vertex;
         std::string fragment;
+    };
+
+    struct ShaderDefine {
+        std::string name;
+        std::string value = "1";
     };
 
     struct CompiledShader {
@@ -24,7 +30,7 @@ namespace Axiom {
         explicit ShaderCompiler(std::filesystem::path includeDir);
 
         static std::expected<ShaderSources, std::string> split(const std::string& axsSource);
-        std::expected<CompiledShader, std::string> compile(const ShaderSources& src, const std::string& name) const;
+        std::expected<CompiledShader, std::string> compile(const ShaderSources& src, const std::string& name, std::span<const ShaderDefine> defines = {}) const;
 
       private:
         shaderc::CompileOptions makeOptions() const;

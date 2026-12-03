@@ -21,6 +21,10 @@ namespace Axiom {
             return pipelineCache[createInfo].get();
         }
 
+        void invalidate(const Shader* shader) {
+            std::erase_if(pipelineCache, [shader](const auto& entry) { return entry.first.shader == shader; });
+        }
+
       private:
         RenderHardwareInterface& rhi;
 

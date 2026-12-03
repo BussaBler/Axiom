@@ -9,6 +9,7 @@
 #include "Renderer/PSOManager.h"
 #include "Renderer/RenderGraph.h"
 #include "Renderer/SceneRenderer.h"
+#include "Renderer/ShaderCache.h"
 #include "Renderer/Texture.h"
 #include "Renderer/TextureRegistry.h"
 #include "Utils/FileSystem.h"
@@ -39,9 +40,13 @@ namespace Axiom {
         taskManager = std::make_unique<TaskManager>();
 
         rhi = std::make_unique<RenderHardwareInterface>(window.get());
-        psoManager = std::make_unique<PSOManager>(*rhi);
 
         assetManager = std::make_unique<AssetManager>(*rhi, *taskManager);
+
+        shaderCache = std::make_unique<ShaderCache>(*rhi, *assetManager, "axiom://Packages/Shaders/Includes");
+        psoManager = std::make_unique<PSOManager>(*rhi);
+        shaderCache->setOnShaderDestroyed([this](Shader* shader) { psoManager->invalidate(shader); });
+
         textureRegistry = std::make_unique<TextureRegistry>(*rhi, *assetManager);
         textureRegistry->init();
         textureRegistry->setFallbackTexture(assetManager->getDefaultTexture()->getTexture());
@@ -50,8 +55,8 @@ namespace Axiom {
         componentRegistry->registerReflectedComponents();
 
         frameGraph = std::make_unique<RenderGraph>(*rhi);
-        uiRenderer = std::make_unique<UIRenderer>(*rhi, *window, *assetManager, *textureRegistry);
-        sceneRenderer = std::make_unique<SceneRenderer>(*rhi, *psoManager, *assetManager, *textureRegistry);
+        uiRenderer = std::make_unique<UIRenderer>(*rhi, *window, *assetManager, *shaderCache, *textureRegistry);
+        sceneRenderer = std::make_unique<SceneRenderer>(*rhi, *psoManager, *assetManager, *shaderCache, *textureRegistry);
 
         engineContext = {window.get(), taskManager.get(), rhi.get(), assetManager.get(), componentRegistry.get(), uiRenderer.get(), sceneRenderer.get()};
     }

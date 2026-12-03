@@ -1,0 +1,50 @@
+#ifndef AX_LIGHTING_AXSINC
+#define AX_LIGHTING_AXSINC
+
+#ifdef AX_RECEIVE_SHADOWS
+layout(set = SET_LIGHTING, binding = BINDING_SHADOW_MAP) uniform texture2D uShadowMap;
+layout(set = SET_LIGHTING, binding = BINDING_SHADOW_SAMPLER) uniform samplerShadow uShadowSampler;
+
+float sampleShadow(vec3 worldPosition, vec3 geometricNormal, vec3 lightDir) {
+    if (VIEW.uShadowParams.w < 0.5) {
+        return 1.0;
+    }
+
+    float nDotL = clamp(dot(geometricNormal, lightDir), 0.0, 1.0);
+    vec3 offsetPosition = worldPosition + geometricNormal * VIEW.uShadowParams.y * (1.0 - nDotL);
+
+    vec4 clip = VIEW.uLightViewProj * vec4(offsetPosition, 1.0);
+    vec3 ndc = clip.xyz / clip.w;
+    vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    float depth = ndc.z - VIEW.uShadowParams.x;
+
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || ndc.z > 1.0) {
+        return 1.0;
+    }
+
+    float texelSize = VIEW.uShadowParams.z;
+    float sum = 0.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            vec2 offset = vec2(float(x), float(y)) * texelSize;
+            sum += texture(sampler2DShadow(uShadowMap, uShadowSampler), vec3(uv + offset, depth));
+        }
+    }
+    return sum / 9.0;
+}
+#endif
+
+vec3 evaluateLighting(SurfaceData s, SurfaceInput surfaceInput) {
+    vec3 lightDir = normalize(-VIEW.uDirectionalLightDir.xyz);
+    float diffuse = max(dot(s.normal, lightDir), 0.0);
+
+    float shadow = 1.0;
+#ifdef AX_RECEIVE_SHADOWS
+    shadow = sampleShadow(surfaceInput.worldPosition, surfaceInput.normal, lightDir);
+#endif
+
+    vec3 light = VIEW.uAmbientColor.rgb + diffuse * shadow * VIEW.uDirectionalLightColor.rgb;
+    return light * s.albedo + s.emission;
+}
+
+#endif

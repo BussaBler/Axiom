@@ -6,6 +6,8 @@ namespace Axiom {
 
     enum class SamplerFilterMode { Linear, Nearest };
 
+    enum class CompareOp { Never, Less, Equal, LessEqual, Greater, NotEqual, GreaterEqual, Always };
+
     class Sampler {
       public:
         Sampler() = default;
@@ -15,6 +17,8 @@ namespace Axiom {
             SamplerAddressMode adressMode = SamplerAddressMode::Repeat;
             SamplerFilterMode filterMode = SamplerFilterMode::Linear;
             SamplerFilterMode mipmapFilterMode = SamplerFilterMode::Linear;
+            bool compareEnable = false;
+            CompareOp compareOp = CompareOp::LessEqual;
         };
     };
 } // namespace Axiom

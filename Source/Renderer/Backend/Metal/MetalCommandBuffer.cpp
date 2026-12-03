@@ -63,6 +63,7 @@ namespace Axiom {
         renderEncoder->setCullMode(metalPipeline->getCullMode());
         renderEncoder->setDepthStencilState(metalPipeline->getDepthStencilState());
         renderEncoder->setTriangleFillMode(metalPipeline->getFillMode());
+        renderEncoder->setDepthBias(metalPipeline->getDepthBiasConstant(), metalPipeline->getDepthBiasSlope(), metalPipeline->getDepthBiasClamp());
         currentPipelinePrimitiveType = metalPipeline->getPrimitiveType();
         pushConstantsDirty = true;
     }

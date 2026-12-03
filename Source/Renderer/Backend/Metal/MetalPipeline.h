@@ -14,6 +14,9 @@ namespace Axiom {
         inline MTL::TriangleFillMode getFillMode() const { return fillMode; }
         inline MTL::DepthStencilState* getDepthStencilState() const { return depthStencilState; }
         inline MTL::PrimitiveType getPrimitiveType() const { return primitiveType; }
+        inline float getDepthBiasConstant() const { return depthBiasConstant; }
+        inline float getDepthBiasSlope() const { return depthBiasSlope; }
+        inline float getDepthBiasClamp() const { return depthBiasClamp; }
 
       private:
         MTL::Device* device;
@@ -25,5 +28,8 @@ namespace Axiom {
         MTL::TriangleFillMode fillMode;
         MTL::PrimitiveType primitiveType;
         MTL::DepthStencilState* depthStencilState;
+        float depthBiasConstant = 0.0f;
+        float depthBiasSlope = 0.0f;
+        float depthBiasClamp = 0.0f;
     };
 } // namespace Axiom

@@ -1,21 +1,20 @@
 #pragma once
 #include "Asset.h"
-#include "Renderer/Shader.h"
+#include "Renderer/ShaderCompiler.h"
 
-#include <memory>
 #include <utility>
 
 namespace Axiom {
     class ShaderAsset : public Asset {
       public:
-        ShaderAsset(UUID handle, const std::string& name, std::unique_ptr<Shader> shader) : Asset(handle, AssetType::Shader, name), shader(std::move(shader)) {}
+        ShaderAsset(UUID handle, const std::string& name, const ShaderSources& sources) : Asset(handle, AssetType::Shader, name), sources(std::move(sources)) {}
         ~ShaderAsset() = default;
 
-        inline Shader* getShader() const { return shader.get(); }
+        const ShaderSources& getSources() const { return sources; }
 
-        inline void updateData(std::unique_ptr<Shader> newShader) { shader = std::move(newShader); }
+        void setSources(const ShaderSources& newSources) { sources = std::move(newSources); }
 
       private:
-        std::unique_ptr<Shader> shader;
+        ShaderSources sources;
     };
 } // namespace Axiom

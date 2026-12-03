@@ -7,7 +7,6 @@
 #include "Asset/UUID.h"
 #include "AxImageLoader.h"
 #include "AxModelLoader.h"
-#include "BuiltInShaders.h"
 #include "Core/Log.h"
 #include "Core/TaskManager.h"
 #include "Math/Color.h"
@@ -15,7 +14,6 @@
 #include "MeshAsset.h"
 #include "Renderer/Buffer.h"
 #include "Renderer/RenderHardwareInterface.h"
-#include "Renderer/Shader.h"
 #include "Renderer/ShaderCompiler.h"
 #include "Renderer/Texture.h"
 #include "ShaderAsset.h"
@@ -182,7 +180,7 @@ namespace Axiom {
 
         AssetMetadata defaultTextureMeta = {.name = "BuiltIn.DefaultTexture", .type = AssetType::Texture, .filePath = ""};
         registry[DEFAULT_TEXTURE_HANDLE] = defaultTextureMeta;
-        loadedAssets[DEFAULT_TEXTURE_HANDLE] = std::make_shared<TextureAsset>(DEFAULT_MATERIAL_HANDLE, "BuiltIn.DefaultTexture", std::move(defaultTexture));
+        loadedAssets[DEFAULT_TEXTURE_HANDLE] = std::make_shared<TextureAsset>(DEFAULT_TEXTURE_HANDLE, "BuiltIn.DefaultTexture", std::move(defaultTexture));
 
         // Default material
         std::filesystem::path defaultShaderPath = "axiom://Packages/Shaders/BuiltIn.DefaultPBR.axs";
@@ -261,80 +259,18 @@ namespace Axiom {
         loadedAssets[DEFAULT_MESH_HANDLE] = std::make_shared<MeshAsset>(DEFAULT_MESH_HANDLE, "Default Mesh", 0, 0, cubeIndices.size());
 
         // Error shader
-        const std::string errorShaderSource = R"glsl(
-        #type vertex
-        #version 460
-        #pragma shader_stage(vertex)
+        const char* errorShaderSource = R"glsl(#version 460
+#include "Lit.axsinc"
 
-        layout(location = 0) in vec3 aPosition;
-        layout(location = 1) in vec3 aNormal;
-        layout(location = 2) in vec2 aTexCoord;
+void surface(in SurfaceInput surfaceInput, inout SurfaceData s) {
+    s.albedo = vec3(0.0);
+    s.emission = vec3(1.0, 0.0, 1.0);
+}
+)glsl";
 
-        layout(push_constant) uniform PushConstants {
-            uint viewportIndex;
-            uint instanceOffset;
-        } pushConstants;
-
-        struct GlobalData {
-            mat4 uView;
-            mat4 uProjection;
-            vec4 uCameraPosition;
-            vec4 uAmbientColor;
-            vec4 uDirectionalLightDir;
-            vec4 uDirectionalLightColor;
-        };
-
-        layout(std140, set = 0, binding = 0) uniform GlobalDataBuffer {
-            GlobalData viewports[10];
-        } globalDataBuffer;
-
-        struct MeshInstance {
-            mat4 model;
-        };
-
-        layout(std430, set = 1, binding = 1) readonly buffer InstanceBuffer {
-            MeshInstance instances[];
-        };
-
-        void main() {
-            MeshInstance instance = instances[gl_InstanceIndex + pushConstants.instanceOffset];
-
-            gl_Position = globalDataBuffer.viewports[pushConstants.viewportIndex].uProjection *
-                          globalDataBuffer.viewports[pushConstants.viewportIndex].uView *
-                          instance.model * vec4(aPosition, 1.0);
-        }
-
-        #type fragment
-        #version 460
-        #pragma shader_stage(fragment)
-
-        layout(location = 0) out vec4 oColor;
-
-        void main() {
-            oColor = vec4(1.0, 0.0, 1.0, 1.0);
-        }
-        )glsl";
-
-        ShaderCompiler compiler("");
         std::expected<ShaderSources, std::string> sources = ShaderCompiler::split(errorShaderSource);
-        std::expected<CompiledShader, std::string> compiled = compiler.compile(sources.value(), "error");
-
-        std::unique_ptr<Shader> errorShader = rhi.createShader(compiled->vertex, compiled->fragment);
-        AssetMetadata errorShaderMeta = {.name = "Error Shader", .type = AssetType::Shader, .filePath = ""};
-        registry[ERROR_SHADER_HANDLE] = errorShaderMeta;
-        loadedAssets[ERROR_SHADER_HANDLE] = std::make_shared<ShaderAsset>(ERROR_SHADER_HANDLE, "Error Shader", std::move(errorShader));
-
-        registerBuiltInShaders();
-    }
-
-    void AssetManager::registerBuiltInShaders() {
-        for (const auto& entry : BuiltInShaders::Table) {
-            UUID handle = UUID::fromName("BuiltIn." + std::string(entry.name));
-            auto asset = std::make_shared<ShaderAsset>(handle, std::string(entry.name), rhi.createShader(entry.vertex, entry.fragment));
-            asset->setState(AssetState::Loaded);
-            loadedAssets[handle] = asset;
-            builtinShaders[std::string(entry.name)] = handle;
-        }
+        registry[ERROR_SHADER_HANDLE] = {.name = "Error Shader", .type = AssetType::Shader, .filePath = ""};
+        loadedAssets[ERROR_SHADER_HANDLE] = std::make_shared<ShaderAsset>(ERROR_SHADER_HANDLE, "Error Shader", sources.value());
     }
 
     std::shared_ptr<Asset> AssetManager::loadTexture(const std::filesystem::path& path, UUID uuid) {
@@ -381,51 +317,21 @@ namespace Axiom {
     }
 
     std::shared_ptr<Asset> AssetManager::loadShader(const std::filesystem::path& path, UUID uuid) {
-        loadedAssets[uuid] = getErrorShader();
-
-        auto source = FileSystem::readFileStr(path);
+        const std::string source = FileSystem::readFileStr(path);
         if (source.empty()) {
             AX_CORE_LOG_ERROR_ONCE("Failed to read shader file: {}", path.generic_string());
-            return loadedAssets[uuid];
+            return nullptr;
         }
-        std::shared_ptr<ShaderAsset> shaderAsset = std::make_shared<ShaderAsset>(uuid, path.filename().string(), nullptr);
-        shaderAsset->setState(AssetState::Loading);
-        loadedAssets[uuid] = shaderAsset;
 
-        std::thread([this, path, shaderAsset]() {
-            auto source = FileSystem::readFileStr(path);
-            if (source.empty()) {
-                AX_CORE_LOG_ERROR("Failed to read shader file: {}", path.generic_string());
-                shaderAsset->setState(AssetState::Failed);
-                return;
-            }
+        std::expected<ShaderSources, std::string> sources = ShaderCompiler::split(source);
+        if (!sources) {
+            AX_CORE_LOG_ERROR("Shader {} is invalid: {}", path.generic_string(), sources.error());
+            return nullptr;
+        }
 
-            ShaderCompiler compiler("axiom://Packages/Shaders/Includes");
-            std::expected<ShaderSources, std::string> sources = ShaderCompiler::split(source);
-            if (!sources.has_value()) {
-                AX_CORE_LOG_ERROR("{}", sources.error());
-                return;
-            }
-            std::expected<CompiledShader, std::string> compiled = compiler.compile(sources.value(), path.filename().string());
-            if (!compiled.has_value()) {
-                AX_CORE_LOG_ERROR("{}", compiled.error());
-                return;
-            }
-
-            taskManager.submitToMain([this, shaderAsset, path, &compiled]() {
-                std::unique_ptr<Shader> shader = rhi.createShader(compiled->vertex, compiled->fragment);
-                if (!shader || !shader->isCompiled()) {
-                    AX_CORE_LOG_ERROR("Shader {} was not compiled properly", path.generic_string());
-                    shaderAsset->setState(AssetState::Failed);
-                    return;
-                }
-
-                shaderAsset->updateData(std::move(shader));
-                shaderAsset->setState(AssetState::Loaded);
-            });
-        }).detach();
-
-        return loadedAssets[uuid];
+        std::shared_ptr<ShaderAsset> shaderAsset = std::make_shared<ShaderAsset>(uuid, path.filename().string(), std::move(sources.value()));
+        shaderAsset->setState(AssetState::Loaded);
+        return shaderAsset;
     }
 
     std::shared_ptr<Asset> AssetManager::loadMesh(const std::filesystem::path& path, UUID uuid) {

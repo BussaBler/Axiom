@@ -24,8 +24,8 @@ namespace Axiom {
         constexpr uint32_t FALLBACK_TEXTURE_SLOT = 0;
     } // namespace
 
-    UIRenderer::UIRenderer(RenderHardwareInterface& rhi, Window& window, AssetManager& assetManager, TextureRegistry& textureRegistry)
-        : rhi(rhi), window(window), assetManager(assetManager), textureRegistry(textureRegistry) {
+    UIRenderer::UIRenderer(RenderHardwareInterface& rhi, Window& window, AssetManager& assetManager, ShaderCache& shaderCache, TextureRegistry& textureRegistry)
+        : rhi(rhi), window(window), assetManager(assetManager), shaderCache(shaderCache), textureRegistry(textureRegistry) {
         createFontAtlas();
 
         for (auto& frame : frames) {
@@ -419,7 +419,7 @@ namespace Axiom {
     }
 
     void UIRenderer::createPipeline() {
-        shader = assetManager.getBuiltInShader("UI");
+        Shader* shader = shaderCache.getBuiltIn("UI");
 
         std::vector<VertexBindingDescription> vertexBindings = {{.binding = 0, .stride = sizeof(UIVertex), .inputRate = VertexInputRate::Vertex}};
         std::vector<VertexAttributeDescription> vertexAttributes = {
@@ -432,7 +432,7 @@ namespace Axiom {
             {.location = 6, .binding = 0, .format = Format::R32UInt, .offset = offsetof(UIVertex, primitive)},
         };
 
-        Pipeline::CreateInfo pipelineCreateInfo = {.shader = shader->getShader(),
+        Pipeline::CreateInfo pipelineCreateInfo = {.shader = shader,
                                                    .vertexBindings = vertexBindings,
                                                    .vertexAttributes = vertexAttributes,
                                                    .topology = PrimitiveTopology::TriangleList,

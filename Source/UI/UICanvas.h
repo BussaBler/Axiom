@@ -32,7 +32,7 @@ namespace Axiom {
             if (!hovered.expired()) {
                 return hovered.lock()->getCursor();
             }
-            return UIElement::getCursor();
+            return requestedCursor;
         }
 
       private:
@@ -42,16 +42,19 @@ namespace Axiom {
 
         UIElement* hitTest(Math::Vec2 point) override;
         void updateHover(UIElement* newHovered);
+        void updateDragTarget(UIElement* target);
         void setFocus(UIElement* element);
         static UIElement* findFocusable(UIElement* start);
 
       private:
         static constexpr auto DOUBLE_CLICK_TIME = std::chrono::milliseconds(400);
         static constexpr float DOUBLE_CLICK_DISTANCE = 4.0f;
+        static constexpr float DRAG_THRESHOLD_DISTANCE = DOUBLE_CLICK_DISTANCE;
 
         std::shared_ptr<UIElement> activePopup = nullptr;
         Math::Vec2 popupPos;
         UIContext currentContext;
+        CursorType requestedCursor = CursorType::Arrow;
 
         bool needsUpdate = true;
         Math::Vec2 lastPos = Math::Vec2(-1.0f);
@@ -66,5 +69,10 @@ namespace Axiom {
         std::weak_ptr<UIElement> lastPressedElement;
         KeyCode lastPressedMouseButton = KeyCode::None;
         Math::Vec2 lastClickPos;
+
+        bool isDragging = false;
+        bool dragChecked = false;
+        DragPayload currentPayload;
+        std::weak_ptr<UIElement> currentDragTarget;
     };
 } // namespace Axiom

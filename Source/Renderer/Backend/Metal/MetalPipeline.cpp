@@ -8,7 +8,9 @@
 #include "MetalShader.h"
 
 namespace Axiom {
-    MetalPipeline::MetalPipeline(const CreateInfo& createInfo, MTL::Device* device) : device(device) {
+    MetalPipeline::MetalPipeline(const CreateInfo& createInfo, MTL::Device* device)
+        : device(device), depthBiasConstant(createInfo.depthBiasConstant), depthBiasSlope(createInfo.depthBiasSlope),
+          depthBiasClamp(createInfo.depthBiasClamp) {
         MetalShader* metalShader = static_cast<MetalShader*>(createInfo.shader);
         auto vertexMsl = MetalShader::translateSPIRVtoMSL(metalShader->getVertexSpirv(), createInfo.resourceLayouts);
         auto fragmentMsl = MetalShader::translateSPIRVtoMSL(metalShader->getFragmentSpirv(), createInfo.resourceLayouts);
