@@ -76,6 +76,10 @@ namespace Math {
             return result;
         }
 
+        static Vec<float, 3> axisX() { return Vec<float, 3>(1.0f, 0.0f, 0.0f); }
+        static Vec<float, 3> axisY() { return Vec<float, 3>(0.0f, 1.0f, 0.0f); }
+        static Vec<float, 3> axisZ() { return Vec<float, 3>(0.0f, 0.0f, 1.0f); }
+
         T& operator[](size_t i) { return data[i]; }
 
         const T& operator[](size_t i) const { return data[i]; }

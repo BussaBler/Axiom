@@ -1,14 +1,14 @@
 {
   "Assets": {
-    "13702649331171081343": {
-      "Name": "BuiltIn.Gizmos.Arrow",
-      "FilePath": "axiom://Packages/Models/Arrow.obj",
-      "Type": 2
-    },
     "16915088839994825324": {
       "Name": "BuiltIn.DefaultPBR",
       "FilePath": "axiom://Packages/Shaders/BuiltIn.DefaultPBR.axs",
       "Type": 5
+    },
+    "13702649331171081343": {
+      "Name": "BuiltIn.Gizmos.Arrow",
+      "FilePath": "axiom://Packages/Models/Arrow.obj",
+      "Type": 2
     }
   }
 }
