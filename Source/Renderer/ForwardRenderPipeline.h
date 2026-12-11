@@ -6,6 +6,7 @@
 #include "Math/Vec.h"
 #include "Renderer/Buffer.h"
 #include "Renderer/CommandBuffer.h"
+#include "Renderer/DebugRenderer.h"
 #include "Renderer/PSOManager.h"
 #include "Renderer/Pipeline.h"
 #include "Renderer/RenderFeature.h"
@@ -20,6 +21,7 @@
 #include "Renderer/Texture.h"
 #include "Renderer/TextureRegistry.h"
 #include "Scene/Scene.h"
+#include "ShaderInterop.h"
 
 #include <array>
 #include <cstdint>
@@ -34,7 +36,6 @@ namespace Axiom {
         RGTextureHandle depthBuffer;
         RGTextureHandle shadowMap;
         uint32_t viewportIndex = 0;
-        Math::Vec3 gizmoPosition = Math::Vec3::zero();
     };
 
     struct OpaquePassData {
@@ -49,18 +50,16 @@ namespace Axiom {
         uint32_t viewportIndex = 0;
     };
 
-    struct GizmosPassData {
-        Scene* scene;
+    struct DebugPassData {
         RGTextureHandle renderTarget;
         RGTextureHandle depthTarget;
-        uint8_t viewportIndex = 0;
-        Math::Vec3 gizmosPosition = Math::Vec3::zero();
+        Math::Mat4 viewProjection;
     };
 
     class ForwardRenderPipeline : public RenderPipeline {
       public:
         ForwardRenderPipeline(RenderHardwareInterface& rhi, AssetManager& assetManager, ShaderCache& shaderCache, PSOManager& psoManager,
-                              TextureRegistry& textureRegistry);
+                              TextureRegistry& textureRegistry, DebugRenderer& debugRenderer);
         ~ForwardRenderPipeline();
 
         void beginFrame() override;
@@ -75,7 +74,6 @@ namespace Axiom {
         void createSpritePassData();
         void createSkyboxPassData();
         void createWorldGridPassData();
-        void createGizmosPassData();
 
         void updateGlobalData(const RenderContext& context, uint32_t viewportIndex);
         void collectDrawList(Scene* scene, uint32_t viewportIndex);
@@ -84,26 +82,13 @@ namespace Axiom {
         void shadowPass(const Texture* shadowMap, CommandBuffer* commandBuffer, uint32_t viewportIndex);
         void opaquePass(const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer, uint32_t viewportIndex);
         void spritePass(Scene* scene, const Texture* renderTarget, const Texture* depthtarget, CommandBuffer* commandBuffer, uint32_t viewportIndex);
-        void skyboxPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer);
+        void skyboxPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer, uint32_t viewportIndex);
         void transparentPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer);
-        void worldGridPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer);
-        void gizmosPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer, const Math::Vec3& gizmoPosition);
+        void worldGridPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer, uint32_t viewportIndex);
 
         void injectRenderFeatures(RenderInjectionPoint injectionPoint, RenderGraph& renderGraph, const RenderContext& context);
 
       private:
-        struct GlobalData {
-            Math::Mat4 viewMatrix = Math::Mat4::identity();
-            Math::Mat4 projectionMatrix = Math::Mat4::identity();
-            Math::Vec4 cameraPosition = Math::Vec4(0.0f, 0.0f, 0.0f, 1.0f);
-            Math::Vec4 ambientColor = Math::Vec4(0.15f, 0.15f, 0.15f, 1.0f);
-            Math::Vec4 mainLightDirection = Math::Vec4(0.0f, -1.0f, 0.0f, 0.0f);
-            Math::Vec4 mainLightColor = Math::Vec4(1.0f, 1.0f, 1.0f, 1.0f);
-            Math::Mat4 lightViewProjection = Math::Mat4::identity();
-            Math::Vec4 shadowParams = Math::Vec4(0.0f, 0.0f, 0.0f, 0.0f);
-        };
-        static_assert(sizeof(GlobalData) == 272, "GlobalData must match the std140 layout of ViewData in Common.axsinc");
-
         struct DrawCommand {
             Math::Mat4 model = Math::Mat4::identity();
             std::shared_ptr<MeshAsset> meshAsset = nullptr;
@@ -120,7 +105,6 @@ namespace Axiom {
       private:
         static constexpr uint32_t GLOBAL_DATA_ALIGNMENT = 256;
         static constexpr uint32_t INSTANCE_DATA_ALIGNMENT = 256;
-        static constexpr uint8_t MAX_VIEWPORTS = 10;
         static constexpr uint32_t MAX_INSTANCES_PER_FRAME = 10000;
         static constexpr uint32_t MAX_SPRITE_INSTANCES_PER_FRAME = 1000;
         static constexpr uint32_t SHADOW_MAP_SIZE = 2048;
@@ -140,17 +124,18 @@ namespace Axiom {
         ShaderCache& shaderCache;
         PSOManager& psoManager;
         TextureRegistry& textureRegistry;
+        DebugRenderer& debugRenderer;
 
         uint32_t globalDataAllocations = 0;
         uint32_t totalInstanceCount = 0;
         uint32_t currentFrameIndex = 0;
 
-        GlobalData globalData;
+        GPU::ViewData globalData;
         std::unique_ptr<ResourceLayout> globalDataResourceLayout;
         std::vector<std::unique_ptr<ResourceSet>> globalDataResourceSets;
         std::vector<std::unique_ptr<Buffer>> globalDataBuffers;
 
-        std::array<ViewDrawData, MAX_VIEWPORTS> viewDrawData;
+        std::array<ViewDrawData, AX_MAX_VIEWPORTS> viewDrawData;
 
         RenderPass shadowRenderPass;
         std::vector<std::unique_ptr<Texture>> shadowMaps;
@@ -178,10 +163,6 @@ namespace Axiom {
 
         RenderPass worldGridRenderPass;
         std::unique_ptr<Pipeline> worldGridPipeline;
-
-        RenderPass gizmosRenderPass;
-        UUID gizmosMeshHandle;
-        std::unique_ptr<Pipeline> gizmosPipeline;
 
         std::vector<std::unique_ptr<RenderFeature>> renderFeatures;
     };

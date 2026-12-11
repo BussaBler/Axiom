@@ -8,6 +8,9 @@ void surface(in SurfaceInput surfaceInput, inout SurfaceData s);
 
 #ifdef AX_STAGE_VERTEX
 #include "Input.Mesh.axsinc"
+layout(std430, set = AX_DRAW_SET, binding = AX_DRAW_INSTANCES) readonly buffer InstanceBuffer {
+    MeshInstance instances[];
+};
 layout(location = 0) out vec3 vWorldPosition;
 layout(location = 1) out vec3 vNormal;
 layout(location = 2) out vec2 vTexCoord;
@@ -15,11 +18,11 @@ layout(location = 2) out vec2 vTexCoord;
 void main() {
     mat4 model = instances[gl_InstanceIndex + pushConstants.instanceOffset].model;
     vec4 world = model * vec4(aPosition, 1.0);
-#ifdef AX_PASS_SHADOW
-    gl_Position = VIEW.uLightViewProj * world;
-#else
-    gl_Position = VIEW.uProjection * VIEW.uView * world;
-#endif
+    #ifdef AX_PASS_SHADOW
+    gl_Position = VIEW.lightViewProj * world;
+    #else
+    gl_Position = VIEW.projection * VIEW.view * world;
+    #endif
     vWorldPosition = world.xyz;
     vNormal = mat3(transpose(inverse(model))) * aNormal;
     vTexCoord = aTexCoord;
@@ -33,14 +36,14 @@ layout(location = 2) in vec2 vTexCoord;
 
 #ifdef AX_PASS_SHADOW
 void main() {
-#ifdef AX_ALPHA_CLIP
+    #ifdef AX_ALPHA_CLIP
     SurfaceInput surfaceInput = SurfaceInput(vWorldPosition, normalize(vNormal), vTexCoord);
     SurfaceData s = defaultSurface(surfaceInput);
     surface(surfaceInput, s);
     if (s.alpha < 0.5) {
         discard;
     }
-#endif
+    #endif
 }
 #else
 #include "Lighting.axsinc"
@@ -50,11 +53,11 @@ void main() {
     SurfaceInput surfaceInput = SurfaceInput(vWorldPosition, normalize(vNormal), vTexCoord);
     SurfaceData s = defaultSurface(surfaceInput);
     surface(surfaceInput, s);
-#ifdef AX_ALPHA_CLIP
+    #ifdef AX_ALPHA_CLIP
     if (s.alpha < 0.5) {
         discard;
     }
-#endif
+    #endif
     s.normal = normalize(s.normal);
     oColor = vec4(evaluateLighting(s, surfaceInput), s.alpha);
 }

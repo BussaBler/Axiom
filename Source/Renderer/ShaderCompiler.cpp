@@ -1,6 +1,5 @@
 #include "Renderer/ShaderCompiler.h"
 
-#include "Renderer/ResourceSet.h"
 #include "Renderer/ShaderIncluder.h"
 #include "shaderc/env.h"
 #include "shaderc/shaderc.h"
@@ -69,15 +68,6 @@ namespace Axiom {
         shaderc::CompileOptions options{};
         options.SetTargetEnvironment(shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_4);
         options.SetIncluder(std::make_unique<ShaderIncluder>(includeDir));
-        options.AddMacroDefinition("SET_GLOBAL_DATA", std::to_string(Bindings::GlobalDataSet));
-        options.AddMacroDefinition("BINDING_GLOBAL_DATA", std::to_string(Bindings::GlobalDataBinding));
-        options.AddMacroDefinition("SET_BINDLESS_TEXTURE", std::to_string(Bindings::BindlessTextureSet));
-        options.AddMacroDefinition("BINDING_BINDLESS_TEXTURE", std::to_string(Bindings::BindlessTextureBinding));
-        options.AddMacroDefinition("BINDING_BINDLESS_TEXTURE_SAMPLERS", std::to_string(Bindings::BindlessTextureSamplersBinding));
-        options.AddMacroDefinition("SET_LIGHTING", std::to_string(Bindings::LightingSet));
-        options.AddMacroDefinition("BINDING_SHADOW_MAP", std::to_string(Bindings::ShadowMapBinding));
-        options.AddMacroDefinition("BINDING_SHADOW_SAMPLER", std::to_string(Bindings::ShadowSamplerBinding));
-
         return options;
     }
 

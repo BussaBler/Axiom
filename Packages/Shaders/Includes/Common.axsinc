@@ -1,32 +1,19 @@
 #ifndef AX_COMMON_AXSINC
 #define AX_COMMON_AXSINC
 
-layout(push_constant) uniform PushConstants {
-    uint viewportIndex;
-    uint instanceOffset;
-} pushConstants;
+#include "ShaderInterop.h"
 
-struct ViewData {
-    mat4 uView;
-    mat4 uProjection;
-    vec4 uCameraPosition;
-    vec4 uAmbientColor;
-    vec4 uDirectionalLightDir;
-    vec4 uDirectionalLightColor;
-    mat4 uLightViewProj;
-    vec4 uShadowParams;
+// to use a custom index define this before including the file
+#ifndef AX_VIEWPORT_INDEX
+layout(push_constant) uniform PushConstantsBlock {
+    PushConstants pushConstants;
 };
-layout(std140, set = SET_GLOBAL_DATA, binding = BINDING_GLOBAL_DATA) uniform GlobalDataBuffer {
-    ViewData viewports[10];
-} globalDataBuffer;
-#define VIEW globalDataBuffer.viewports[pushConstants.viewportIndex]
-
-#ifdef AX_STAGE_VERTEX
-struct MeshInstance {
-    mat4 model;
-};
-layout(std430, set = 1, binding = 1) readonly buffer InstanceBuffer {
-    MeshInstance instances[];
-};
+#define AX_VIEWPORT_INDEX pushConstants.viewportIndex
 #endif
+
+layout(std140, set = AX_GLOBAL_SET, binding = AX_GLOBAL_VIEW_DATA) uniform GlobalDataBuffer {
+    ViewData viewports[AX_MAX_VIEWPORTS];
+} globalDataBuffer;
+#define VIEW globalDataBuffer.viewports[AX_VIEWPORT_INDEX]
+
 #endif

@@ -8,7 +8,7 @@ const vec3 vertices[6] = vec3[](
         vec3(-1.0, 0.0, 1.0), vec3(-1.0, 0.0, -1.0), vec3(1.0, 0.0, 1.0)
     );
 
-#include "RS.GlobalData.axsinc"
+#include "Common.axsinc"
 
 layout(location = 0) out vec3 vWorldPosition;
 
@@ -16,18 +16,18 @@ void main() {
     vec3 localPos = vertices[gl_VertexIndex] * GRID_SIZE;
 
     vec3 worldPos = localPos;
-    worldPos.x += globalData.uCameraPosition.x;
-    worldPos.z += globalData.uCameraPosition.z;
+    worldPos.x += VIEW.cameraPosition.x;
+    worldPos.z += VIEW.cameraPosition.z;
     vWorldPosition = worldPos;
 
-    gl_Position = globalData.uProjection * globalData.uView * vec4(worldPos, 1.0);
+    gl_Position = VIEW.projection * VIEW.view * vec4(worldPos, 1.0);
 }
 
 #type fragment
 #version 460
 #pragma shader_stage(fragment)
 
-#include "RS.GlobalData.axsinc"
+#include "Common.axsinc"
 
 layout(location = 0) in vec3 vWorldPosition;
 
@@ -62,7 +62,7 @@ void main() {
         gridColor.a = max(gridColor.a, 0.9);
     }
 
-    float distanceToCamera = distance(vWorldPosition, globalData.uCameraPosition.xyz);
+    float distanceToCamera = distance(vWorldPosition, VIEW.cameraPosition.xyz);
     float fadeLimit = 4800.0;
     float fadeOut = clamp(1.0 - (distanceToCamera / fadeLimit), 0.0, 1.0);
     gridColor.a *= fadeOut;

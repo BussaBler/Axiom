@@ -86,6 +86,7 @@ target_compile_definitions(AxiomCore PUBLIC
 )
 target_include_directories(AxiomCore PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Source>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Packages/Shaders/Includes>
   Vendor
 )
 if (APPLE)
@@ -108,7 +109,8 @@ set(GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/Generated")
 set(GENERATED_SHADER_HEADER "${GENERATED_INCLUDE_DIR}/BuiltInShaders.h")
 file(MAKE_DIRECTORY ${GENERATED_INCLUDE_DIR})
 file(GLOB BUILTIN_SHADERS "${SHADERS_SRC_DIR}/BuiltIn.*.axs")
-file(GLOB SHADER_INCLUDES  "${SHADERS_SRC_DIR}/Includes/*.axsinc")
+file(GLOB SHADER_INCLUDES  "${SHADERS_SRC_DIR}/Includes/*.axsinc"
+"${SHADERS_SRC_DIR}/Includes/*.h")
 add_custom_command(
   OUTPUT ${GENERATED_SHADER_HEADER}
   COMMAND $<TARGET_FILE:AxiomShaderBaker> ${SHADERS_SRC_DIR} ${GENERATED_SHADER_HEADER}

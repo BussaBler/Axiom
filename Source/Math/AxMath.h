@@ -1,10 +1,6 @@
 #pragma once
-#include <cmath>
 #include <format>
 #include <limits>
-#include <random>
-#include <sstream>
-#include <string>
 
 namespace Math {
     // ------- Axiom Math Constants -------
@@ -18,6 +14,8 @@ namespace Math {
     constexpr float SQRT2 = 1.41421356237309504880f; // sqrt(2)
     constexpr float SQRT3 = 1.73205080756887729352f; // sqrt(3)
 
+    constexpr float FLOAT_MIN = std::numeric_limits<float>::min();
+    constexpr float FLOAT_MAX = std::numeric_limits<float>::max();
     constexpr float INF = std::numeric_limits<float>::infinity();
     constexpr float EPSILON = std::numeric_limits<float>::epsilon();
 

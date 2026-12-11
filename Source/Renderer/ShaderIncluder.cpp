@@ -1,10 +1,10 @@
 #include "ShaderIncluder.h"
 
-#include "Core/Log.h"
 #include "Utils/FileSystem.h"
 #include "shaderc/shaderc.h"
 
 #include <filesystem>
+#include <format>
 #include <string>
 
 namespace Axiom {
@@ -17,7 +17,12 @@ namespace Axiom {
         includeData->content = FileSystem::readFileStr(fullPath);
 
         if (includeData->content.empty()) {
-            AX_CORE_LOG_ERROR("Failed to read include file {} in shader {}", requestedSource, requestingSource);
+            std::string errorMsg = std::format("Failed to read include file {} in shader {}", requestedSource, requestingSource);
+            shaderc_include_result* failedResult = new shaderc_include_result();
+            failedResult->source_name = 0;
+            failedResult->content = errorMsg.c_str();
+            failedResult->content_length = errorMsg.size();
+            return failedResult;
         }
 
         shaderc_include_result* includeResult = new shaderc_include_result();

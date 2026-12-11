@@ -8,6 +8,7 @@
 #include "Renderer/ResourceLayout.h"
 #include "Renderer/ResourceSet.h"
 #include "Renderer/Texture.h"
+#include "ShaderInterop.h"
 
 #include <cstdint>
 #include <utility>
@@ -20,15 +21,15 @@ namespace Axiom {
         }
 
         ResourceLayout::BindingCreateInfo texturesBindingCreateInfo = {
-            .binding = Bindings::BindlessTextureBinding, .type = ResourceType::Texture2D, .stages = ShaderStage::Fragment, .count = 1000};
+            .binding = AX_TEXTURES_ARRAY, .type = ResourceType::Texture2D, .stages = ShaderStage::Fragment, .count = 1000};
         ResourceLayout::BindingCreateInfo samplersBindingCreateInfo = {
-            .binding = Bindings::BindlessTextureSamplersBinding, .type = ResourceType::Sampler, .stages = ShaderStage::Fragment, .count = 2};
+            .binding = AX_TEXTURES_SAMPLERS, .type = ResourceType::Sampler, .stages = ShaderStage::Fragment, .count = 2};
         resourceLayout = rhi.createResourceLayout({texturesBindingCreateInfo, samplersBindingCreateInfo});
         resourceSet = rhi.createResourceSet(resourceLayout.get());
 
         Sampler* samplersData[] = {rhi.getNearestSampler(), rhi.getLinearSampler()};
         ResourceSet::Binding samplerUpdateBinding = {
-            .binding = Bindings::BindlessTextureSamplersBinding,
+            .binding = AX_TEXTURES_SAMPLERS,
             .type = ResourceType::Sampler,
             .stages = ShaderStage::Fragment,
             .data = samplersData,
@@ -119,11 +120,8 @@ namespace Axiom {
 
     void TextureRegistry::setSlot(uint32_t slot, Texture* texture) {
         Texture* textureData[] = {texture};
-        ResourceSet::Binding bindingUpdateInfo = {.binding = Bindings::BindlessTextureBinding,
-                                                  .type = ResourceType::Texture2D,
-                                                  .stages = ShaderStage::Fragment,
-                                                  .data = textureData,
-                                                  .dataOffset = slot};
+        ResourceSet::Binding bindingUpdateInfo = {
+            .binding = AX_TEXTURES_ARRAY, .type = ResourceType::Texture2D, .stages = ShaderStage::Fragment, .data = textureData, .dataOffset = slot};
         resourceSet->update({bindingUpdateInfo});
     }
 } // namespace Axiom

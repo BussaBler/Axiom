@@ -6,12 +6,12 @@ layout(location = 0) in vec3 aPosition;
 
 layout(location = 0) out vec3 vPosition;
 
-#include "RS.GlobalData.axsinc"
+#include "Common.axsinc"
 
 void main() {
     vPosition = aPosition;
-    mat3 rotView = mat3(globalData.uView);
-    mat4 rotViewProj = globalData.uProjection * mat4(rotView);
+    mat3 rotView = mat3(VIEW.view);
+    mat4 rotViewProj = VIEW.projection * mat4(rotView);
     gl_Position = (rotViewProj * vec4(aPosition, 1.0)).xyww;
 }
 

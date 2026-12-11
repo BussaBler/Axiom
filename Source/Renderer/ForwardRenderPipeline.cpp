@@ -14,6 +14,7 @@
 #include "Math/Vec.h"
 #include "Renderer/Buffer.h"
 #include "Renderer/CommandBuffer.h"
+#include "Renderer/DebugRenderer.h"
 #include "Renderer/Pipeline.h"
 #include "Renderer/RenderFeature.h"
 #include "Renderer/RenderGraph.h"
@@ -61,15 +62,15 @@ namespace Axiom {
     } // namespace
 
     ForwardRenderPipeline::ForwardRenderPipeline(RenderHardwareInterface& rhi, AssetManager& assetManager, ShaderCache& shaderCache, PSOManager& psoManager,
-                                                 TextureRegistry& textureRegistry)
-        : rhi(rhi), assetManager(assetManager), shaderCache(shaderCache), psoManager(psoManager), textureRegistry(textureRegistry) {
+                                                 TextureRegistry& textureRegistry, DebugRenderer& debugRenderer)
+        : rhi(rhi), assetManager(assetManager), shaderCache(shaderCache), psoManager(psoManager), textureRegistry(textureRegistry),
+          debugRenderer(debugRenderer) {
         createGlobalData();
         createShadowPassData();
         createOpaquePassData();
         createSkyboxPassData();
         createSpritePassData();
         createWorldGridPassData();
-        createGizmosPassData();
     }
 
     ForwardRenderPipeline::~ForwardRenderPipeline() {
@@ -81,25 +82,26 @@ namespace Axiom {
     }
 
     void ForwardRenderPipeline::buildRenderGraph(RenderGraph& renderGraph, const RenderContext& context) {
-        AX_CORE_ASSERT(globalDataAllocations < MAX_VIEWPORTS, "Exceeded maximum viewports per frame");
+        AX_CORE_ASSERT(globalDataAllocations < AX_MAX_VIEWPORTS, "Exceeded maximum viewports per frame");
 
         uint32_t currentViewportIndex = globalDataAllocations++;
         currentFrameIndex = rhi.getCurrentFrameIndex();
 
         updateGlobalData(context, currentViewportIndex);
-        globalDataBuffers[currentFrameIndex]->setData(&globalData, sizeof(GlobalData), currentViewportIndex * sizeof(GlobalData));
+        globalDataBuffers[currentFrameIndex]->setData(&globalData, sizeof(GPU::ViewData), currentViewportIndex * sizeof(GPU::ViewData));
         collectDrawList(context.targetScene, currentViewportIndex);
 
         RGTextureHandle colorBufferHandle = renderGraph.importTexture("ColorBuffer", context.renderTarget);
         RGTextureHandle depthBufferHandle = renderGraph.importTexture("DepthBuffer", context.depthTarget);
         RGTextureHandle shadowMapHandle = renderGraph.importTexture("ShadowMap", shadowMaps[currentFrameIndex].get());
 
-        renderGraph.addBlackboardData<GlobalResourceData>({.scene = context.targetScene,
-                                                           .colorBuffer = colorBufferHandle,
-                                                           .depthBuffer = depthBufferHandle,
-                                                           .shadowMap = shadowMapHandle,
-                                                           .viewportIndex = currentViewportIndex,
-                                                           .gizmoPosition = context.gizmosPosition});
+        renderGraph.addBlackboardData<GlobalResourceData>({
+            .scene = context.targetScene,
+            .colorBuffer = colorBufferHandle,
+            .depthBuffer = depthBufferHandle,
+            .shadowMap = shadowMapHandle,
+            .viewportIndex = currentViewportIndex,
+        });
 
         renderGraph.addPass<ShadowPassData>("Shadow Pass", [this](PassBuilder& builder, ShadowPassData& passData, Blackboard& blackboard) {
             const auto& resourceData = blackboard.get<GlobalResourceData>();
@@ -138,10 +140,12 @@ namespace Axiom {
                 passData.renderTarget = resourceData.colorBuffer;
                 passData.depthTarget = resourceData.depthBuffer;
                 passData.scene = resourceData.scene;
+                passData.viewportIndex = resourceData.viewportIndex;
 
                 return [this](const DefaultPassData& passData, const PassResources& resources, CommandBuffer* cmd, const Blackboard& blackboard,
                               const FrameContext& frameCtx) {
-                    skyboxPass(passData.scene, resources.getTexture(passData.renderTarget), resources.getTexture(passData.depthTarget), cmd);
+                    skyboxPass(passData.scene, resources.getTexture(passData.renderTarget), resources.getTexture(passData.depthTarget), cmd,
+                               passData.viewportIndex);
                 };
             });
         }
@@ -171,27 +175,29 @@ namespace Axiom {
                 passData.renderTarget = resourceData.colorBuffer;
                 passData.depthTarget = resourceData.depthBuffer;
                 passData.scene = resourceData.scene;
+                passData.viewportIndex = resourceData.viewportIndex;
 
                 return [this](const DefaultPassData& passData, const PassResources& resources, CommandBuffer* cmd, const Blackboard& blackboard,
                               const FrameContext& frameCtx) {
-                    worldGridPass(passData.scene, resources.getTexture(passData.renderTarget), resources.getTexture(passData.depthTarget), cmd);
+                    worldGridPass(passData.scene, resources.getTexture(passData.renderTarget), resources.getTexture(passData.depthTarget), cmd,
+                                  passData.viewportIndex);
                 };
             });
         }
-        if (context.shouldDrawGizmos) {
-            renderGraph.addPass<GizmosPassData>("Gizmos Pass", [this](PassBuilder& builder, GizmosPassData& passData, Blackboard& blackboard) {
+        if (context.shouldDrawDebug) {
+            const Math::Mat4 viewProjection = context.projectionMatrix * context.viewMatrix;
+
+            renderGraph.addPass<DebugPassData>("Debug Pass", [this, viewProjection](PassBuilder& builder, DebugPassData& passData, Blackboard& blackboard) {
                 const auto& resourceData = blackboard.get<GlobalResourceData>();
                 builder.writeTexture(resourceData.colorBuffer, TextureState::RenderTarget);
-                builder.writeTexture(resourceData.depthBuffer, TextureState::DepthStencilTarget);
+                builder.readTexture(resourceData.depthBuffer, TextureState::DepthStencilTarget);
                 passData.renderTarget = resourceData.colorBuffer;
                 passData.depthTarget = resourceData.depthBuffer;
-                passData.scene = resourceData.scene;
-                passData.gizmosPosition = resourceData.gizmoPosition;
+                passData.viewProjection = viewProjection;
 
-                return [this](const GizmosPassData& passData, const PassResources& resources, CommandBuffer* cmd, const Blackboard& blackboard,
+                return [this](const DebugPassData& passData, const PassResources& resources, CommandBuffer* cmd, const Blackboard& blackboard,
                               const FrameContext& frameCtx) {
-                    gizmosPass(passData.scene, resources.getTexture(passData.renderTarget), resources.getTexture(passData.depthTarget), cmd,
-                               passData.gizmosPosition);
+                    debugRenderer.record(cmd, resources.getTexture(passData.renderTarget), resources.getTexture(passData.depthTarget), passData.viewProjection);
                 };
             });
         }
@@ -200,7 +206,7 @@ namespace Axiom {
     void ForwardRenderPipeline::createGlobalData() {
         globalData = {};
         std::vector<ResourceLayout::BindingCreateInfo> bindingsCreateInfo(1);
-        bindingsCreateInfo[0].binding = Bindings::GlobalDataBinding;
+        bindingsCreateInfo[0].binding = AX_GLOBAL_VIEW_DATA;
         bindingsCreateInfo[0].type = ResourceType::UniformBuffer;
         bindingsCreateInfo[0].stages = ShaderStage::Vertex | ShaderStage::Fragment;
         bindingsCreateInfo[0].count = 1;
@@ -212,12 +218,12 @@ namespace Axiom {
             globalDataResourceSets[i] = rhi.createResourceSet(globalDataResourceLayout.get());
 
             Buffer::CreateInfo globalDataBufferCreateInfo = {
-                .size = sizeof(GlobalData) * MAX_VIEWPORTS, .usage = BufferUsage::Uniform, .memoryUsage = MemoryUsage::GPUandCPU};
+                .size = sizeof(GPU::ViewData) * AX_MAX_VIEWPORTS, .usage = BufferUsage::Uniform, .memoryUsage = MemoryUsage::GPUandCPU};
             globalDataBuffers[i] = rhi.createBuffer(globalDataBufferCreateInfo);
 
             Buffer* bufferData[] = {globalDataBuffers[i].get()};
             std::vector<ResourceSet::Binding> bindingUpdateInfo(1);
-            bindingUpdateInfo[0].binding = Bindings::GlobalDataBinding;
+            bindingUpdateInfo[0].binding = AX_GLOBAL_VIEW_DATA;
             bindingUpdateInfo[0].type = ResourceType::UniformBuffer;
             bindingUpdateInfo[0].stages = ShaderStage::Vertex | ShaderStage::Fragment;
             bindingUpdateInfo[0].data = bufferData;
@@ -242,8 +248,8 @@ namespace Axiom {
         shadowSampler = rhi.createSampler(samplerCreateInfo);
 
         std::vector<ResourceLayout::BindingCreateInfo> bindingsCreateInfo(2);
-        bindingsCreateInfo[0] = {.binding = Bindings::ShadowMapBinding, .type = ResourceType::Texture2D, .stages = ShaderStage::Fragment, .count = 1};
-        bindingsCreateInfo[1] = {.binding = Bindings::ShadowSamplerBinding, .type = ResourceType::Sampler, .stages = ShaderStage::Fragment, .count = 1};
+        bindingsCreateInfo[0] = {.binding = AX_LIGHTING_SHADOW_MAP, .type = ResourceType::Texture2D, .stages = ShaderStage::Fragment, .count = 1};
+        bindingsCreateInfo[1] = {.binding = AX_LIGHTING_SHADOW_SAMPLER, .type = ResourceType::Sampler, .stages = ShaderStage::Fragment, .count = 1};
         lightingResourceLayout = rhi.createResourceLayout(bindingsCreateInfo);
 
         Texture::CreateInfo shadowMapCreateInfo = {.width = SHADOW_MAP_SIZE,
@@ -264,11 +270,11 @@ namespace Axiom {
             Texture* textures[] = {shadowMaps[i].get()};
             Sampler* samplers[] = {shadowSampler.get()};
             std::vector<ResourceSet::Binding> bindingsUpdateInfo(2);
-            bindingsUpdateInfo[0].binding = Bindings::ShadowMapBinding;
+            bindingsUpdateInfo[0].binding = AX_LIGHTING_SHADOW_MAP;
             bindingsUpdateInfo[0].type = ResourceType::Texture2D;
             bindingsUpdateInfo[0].stages = ShaderStage::Fragment;
             bindingsUpdateInfo[0].data = std::span<Texture*>(textures);
-            bindingsUpdateInfo[1].binding = Bindings::ShadowSamplerBinding;
+            bindingsUpdateInfo[1].binding = AX_LIGHTING_SHADOW_SAMPLER;
             bindingsUpdateInfo[1].type = ResourceType::Sampler;
             bindingsUpdateInfo[1].stages = ShaderStage::Fragment;
             bindingsUpdateInfo[1].data = std::span<Sampler*>(samplers);
@@ -492,38 +498,6 @@ namespace Axiom {
         worldGridPipeline = rhi.createPipeline(pipelineCreateInfo);
     }
 
-    void ForwardRenderPipeline::createGizmosPassData() {
-        RenderAttachment colorAttachment = {.loadOp = LoadOp::Load, .storeOp = StoreOp::Store};
-        gizmosRenderPass = {};
-        gizmosRenderPass.colorAttachments[0] = colorAttachment;
-        gizmosRenderPass.colorAttachmentCount = 1;
-
-        gizmosMeshHandle = assetManager.importAsset("BuiltIn.Gizmos.Arrow", "axiom://Packages/Models/Arrow.obj", AssetType::Mesh);
-        Shader* gizmosShader = shaderCache.getBuiltIn("Gizmos");
-
-        std::vector<VertexBindingDescription> vertexBindings = {{.binding = 0, .stride = sizeof(MeshVertex), .inputRate = VertexInputRate::Vertex}};
-        std::vector<VertexAttributeDescription> vertexAttributes = {
-            {.location = 0, .binding = 0, .format = Format::R32G32B32Sfloat, .offset = offsetof(MeshVertex, position)},
-            {.location = 1, .binding = 0, .format = Format::R32G32B32Sfloat, .offset = offsetof(MeshVertex, normal)},
-            {.location = 2, .binding = 0, .format = Format::R32G32Sfloat, .offset = offsetof(MeshVertex, uv)},
-        };
-
-        Pipeline::CreateInfo pipelineCreateInfo = {.shader = gizmosShader,
-                                                   .vertexBindings = vertexBindings,
-                                                   .vertexAttributes = vertexAttributes,
-                                                   .topology = PrimitiveTopology::TriangleList,
-                                                   .polygonMode = PolygonMode::Fill,
-                                                   .cullMode = CullMode::Back,
-                                                   .frontFaceClockwise = true,
-                                                   .enableBlending = true,
-                                                   .enableDepthTest = false,
-                                                   .enableDepthWrite = false,
-                                                   .colorAttachmentFormats = {rhi.getRenderTargetFormat()},
-                                                   .depthAttachmentFormat = Format::Undefined,
-                                                   .resourceLayouts = {globalDataResourceLayout.get()}};
-        gizmosPipeline = rhi.createPipeline(pipelineCreateInfo);
-    }
-
     void ForwardRenderPipeline::updateGlobalData(const RenderContext& context, uint32_t viewportIndex) {
         Math::Vec3 lightDirection = Math::normalize(Math::Vec3(-0.4f, -1.0f, -0.3f));
         Math::Vec4 lightColor = Math::Vec4(1.0f, 1.0f, 1.0f, 1.0f);
@@ -551,12 +525,12 @@ namespace Axiom {
             shadowOrthographic(centerX - SHADOW_DISTANCE, centerX + SHADOW_DISTANCE, centerY - SHADOW_DISTANCE, centerY + SHADOW_DISTANCE, nearPlane, farPlane);
 
         globalData = {};
-        globalData.viewMatrix = context.viewMatrix;
-        globalData.projectionMatrix = context.projectionMatrix;
+        globalData.view = context.viewMatrix;
+        globalData.projection = context.projectionMatrix;
         globalData.cameraPosition = Math::Vec4(context.cameraPosition.x(), context.cameraPosition.y(), context.cameraPosition.z(), 1.0f);
-        globalData.mainLightDirection = Math::Vec4(lightDirection.x(), lightDirection.y(), lightDirection.z(), 0.0f);
-        globalData.mainLightColor = lightColor;
-        globalData.lightViewProjection = lightProjection * lightView;
+        globalData.lightDirection = Math::Vec4(lightDirection.x(), lightDirection.y(), lightDirection.z(), 0.0f);
+        globalData.lightColor = lightColor;
+        globalData.lightViewProj = lightProjection * lightView;
         globalData.shadowParams = Math::Vec4(SHADOW_DEPTH_BIAS, worldTexelSize * SHADOW_NORMAL_OFFSET_TEXELS, 1.0f / static_cast<float>(SHADOW_MAP_SIZE), 1.0f);
     }
 
@@ -617,11 +591,6 @@ namespace Axiom {
         uint32_t batchStartOffset = viewData.instanceOffset;
         uint32_t batchInstanceCount = 0;
 
-        struct PushConstants {
-            uint32_t viewportIndex;
-            uint32_t instanceIndex;
-        };
-
         auto flushBatch = [&]() {
             if (batchInstanceCount == 0) {
                 return;
@@ -629,8 +598,8 @@ namespace Axiom {
 
             std::shared_ptr<MeshAsset> activeMesh = assetManager.getAsset<MeshAsset>(currentMesh);
 
-            PushConstants pc = {.viewportIndex = viewportIndex, .instanceIndex = batchStartOffset};
-            commandBuffer->bindPushConstants(&pc, sizeof(PushConstants));
+            const GPU::PushConstants pc = {.viewportIndex = viewportIndex, .instanceOffset = batchStartOffset};
+            commandBuffer->bindPushConstants(&pc, sizeof(GPU::PushConstants));
             commandBuffer->drawIndexed(activeMesh->getIndexCount(), batchInstanceCount, activeMesh->getIndexOffset(), activeMesh->getVertexOffset());
 
             batchStartOffset += batchInstanceCount;
@@ -667,7 +636,7 @@ namespace Axiom {
                 commandBuffer->bindPipeline(psoManager.getOrCreatePipeline(pipelineCreateInfo));
                 commandBuffer->bindResources({globalDataResourceSets[currentFrameIndex].get(), instanceResourceSets[currentFrameIndex].get()});
                 if (pass == ShaderPass::Forward) {
-                    commandBuffer->bindResources({lightingResourceSets[currentFrameIndex].get()}, Bindings::LightingSet);
+                    commandBuffer->bindResources({lightingResourceSets[currentFrameIndex].get()}, AX_LIGHTING_SET);
                 }
             }
 
@@ -749,18 +718,17 @@ namespace Axiom {
         commandBuffer->bindResources(
             {globalDataResourceSets[currentFrameIndex].get(), spriteInstanceResourceSets[currentFrameIndex].get(), textureRegistry.getResourceSet()});
 
-        struct PushConstants {
-            uint32_t viewportIndex;
-        } pc{.viewportIndex = viewportIndex};
-        commandBuffer->bindPushConstants(&pc, sizeof(PushConstants));
+        const GPU::PushConstants pc = {.viewportIndex = viewportIndex, .instanceOffset = 0};
+        commandBuffer->bindPushConstants(&pc, sizeof(GPU::PushConstants));
 
         commandBuffer->drawIndexed(6, static_cast<uint32_t>(spriteInstances.size()), 0, 0, 0);
 
         commandBuffer->endRendering();
     }
 
-    void ForwardRenderPipeline::skyboxPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer) {
-        Math::iVec2 renderTargetSize = renderTarget->getSize();
+    void ForwardRenderPipeline::skyboxPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer,
+                                           uint32_t viewportIndex) {
+        const Math::iVec2 renderTargetSize = renderTarget->getSize();
         skyboxRenderPass.width = renderTargetSize.x();
         skyboxRenderPass.height = renderTargetSize.y();
         skyboxRenderPass.colorAttachments[0].texture = renderTarget;
@@ -773,11 +741,14 @@ namespace Axiom {
         commandBuffer->bindVertexBuffers({skyboxVertexBuffer.get()});
         commandBuffer->bindIndexBuffer(skyboxIndexBuffer.get());
         commandBuffer->bindResources({globalDataResourceSets[currentFrameIndex].get()});
+        const GPU::PushConstants pc = {.viewportIndex = viewportIndex, .instanceOffset = 0};
+        commandBuffer->bindPushConstants(&pc, sizeof(GPU::PushConstants));
         commandBuffer->drawIndexed(36, 1);
         commandBuffer->endRendering();
     }
 
-    void ForwardRenderPipeline::worldGridPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer) {
+    void ForwardRenderPipeline::worldGridPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer,
+                                              uint32_t viewportIndex) {
         Math::iVec2 renderTargetSize = renderTarget->getSize();
         worldGridRenderPass.width = renderTargetSize.x();
         worldGridRenderPass.height = renderTargetSize.y();
@@ -789,53 +760,9 @@ namespace Axiom {
         commandBuffer->setScissor(0, 0, renderTargetSize.x(), renderTargetSize.y());
         commandBuffer->bindPipeline(worldGridPipeline.get());
         commandBuffer->bindResources({globalDataResourceSets[currentFrameIndex].get()});
+        const GPU::PushConstants pc = {.viewportIndex = viewportIndex, .instanceOffset = 0};
+        commandBuffer->bindPushConstants(&pc, sizeof(GPU::PushConstants));
         commandBuffer->draw(6, 1);
-        commandBuffer->endRendering();
-    }
-
-    void ForwardRenderPipeline::gizmosPass(Scene* scene, const Texture* renderTarget, const Texture* depthTarget, CommandBuffer* commandBuffer,
-                                           const Math::Vec3& gizmoPosition) {
-        struct PushConstants {
-            Math::Mat4 model;
-            Math::Vec4 color;
-        };
-
-        PushConstants pushConstants = {.model = Math::Mat4::identity(), .color = Color::white()};
-        const Math::Vec3 cameraPosition(globalData.cameraPosition.x(), globalData.cameraPosition.y(), globalData.cameraPosition.z());
-        float distanceToTheCamera = Math::length(cameraPosition - gizmoPosition);
-        float scale = distanceToTheCamera * 0.05f;
-
-        Math::iVec2 renderTargetSize = renderTarget->getSize();
-        gizmosRenderPass.colorAttachments[0].texture = renderTarget;
-        gizmosRenderPass.width = renderTargetSize.x();
-        gizmosRenderPass.height = renderTargetSize.y();
-
-        std::shared_ptr<MeshAsset> gizmosMesh = assetManager.getAsset<MeshAsset>(gizmosMeshHandle);
-
-        commandBuffer->beginRendering(gizmosRenderPass);
-        commandBuffer->bindPipeline(gizmosPipeline.get());
-        commandBuffer->bindVertexBuffers({assetManager.getGlobalVertexBuffer()});
-        commandBuffer->bindIndexBuffer(assetManager.getGlobalIndexBuffer());
-        commandBuffer->setViewport(0.0f, 0.0f, renderTargetSize.x(), renderTargetSize.y());
-        commandBuffer->setScissor(0, 0, renderTargetSize.x(), renderTargetSize.y());
-        commandBuffer->bindResources({globalDataResourceSets[currentFrameIndex].get()});
-
-        // Y axis
-        pushConstants.model = Math::Mat4::model(gizmoPosition, Math::Vec3::zero(), Math::Vec3(scale));
-        pushConstants.color = Color::green();
-        commandBuffer->bindPushConstants(&pushConstants, sizeof(PushConstants));
-        commandBuffer->drawIndexed(gizmosMesh->getIndexCount(), 1, gizmosMesh->getIndexOffset(), gizmosMesh->getVertexOffset(), 0);
-        // X axis
-        pushConstants.model = Math::Mat4::model(gizmoPosition, Math::Vec3(0.0f, 0.0f, Math::PI * -0.5f), Math::Vec3(scale));
-        pushConstants.color = Color::red();
-        commandBuffer->bindPushConstants(&pushConstants, sizeof(PushConstants));
-        commandBuffer->drawIndexed(gizmosMesh->getIndexCount(), 1, gizmosMesh->getIndexOffset(), gizmosMesh->getVertexOffset(), 0);
-        // Z axis
-        pushConstants.model = Math::Mat4::model(gizmoPosition, Math::Vec3(Math::PI * 0.5f, 0.0f, 0.0f), Math::Vec3(scale));
-        pushConstants.color = Color::blue();
-        commandBuffer->bindPushConstants(&pushConstants, sizeof(PushConstants));
-        commandBuffer->drawIndexed(gizmosMesh->getIndexCount(), 1, gizmosMesh->getIndexOffset(), gizmosMesh->getVertexOffset(), 0);
-
         commandBuffer->endRendering();
     }
 

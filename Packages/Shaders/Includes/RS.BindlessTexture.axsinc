@@ -1,4 +1,11 @@
+#ifndef AX_RS_BINDLESS_TEXTURE_AXSINC
+#define AX_RS_BINDLESS_TEXTURE_AXSINC
+
+#include "ShaderInterop.h"
+
 // resource set for bindless texture array
 #extension GL_EXT_nonuniform_qualifier : enable
-layout(set = SET_BINDLESS_TEXTURE, binding = BINDING_BINDLESS_TEXTURE) uniform texture2D globalTextures[];
-layout(set = SET_BINDLESS_TEXTURE, binding = BINDING_BINDLESS_TEXTURE_SAMPLERS) uniform sampler globalSamplers[];
+layout(set = AX_TEXTURES_SET, binding = AX_TEXTURES_ARRAY) uniform texture2D globalTextures[];
+layout(set = AX_TEXTURES_SET, binding = AX_TEXTURES_SAMPLERS) uniform sampler globalSamplers[];
+
+#endif

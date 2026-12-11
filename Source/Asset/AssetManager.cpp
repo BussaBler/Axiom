@@ -9,6 +9,8 @@
 #include "AxModelLoader.h"
 #include "Core/Log.h"
 #include "Core/TaskManager.h"
+#include "Math/AABB.h"
+#include "Math/AxMath.h"
 #include "Math/Color.h"
 #include "Math/Vec.h"
 #include "MeshAsset.h"
@@ -22,6 +24,7 @@
 #include "Utils/JSONValue.h"
 #include "Utils/Serializer.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -256,7 +259,8 @@ namespace Axiom {
         AssetMetadata defaultMeshMeta = {.name = "Default Mesh", .type = AssetType::Mesh, .filePath = ""};
         registry[DEFAULT_MESH_HANDLE] = defaultMeshMeta;
 
-        loadedAssets[DEFAULT_MESH_HANDLE] = std::make_shared<MeshAsset>(DEFAULT_MESH_HANDLE, "Default Mesh", 0, 0, cubeIndices.size());
+        loadedAssets[DEFAULT_MESH_HANDLE] =
+            std::make_shared<MeshAsset>(DEFAULT_MESH_HANDLE, "Default Mesh", 0, 0, cubeIndices.size(), Math::AABB{Math::Vec3(-0.5f), Math::Vec3(0.5f)});
 
         // Error shader
         const char* errorShaderSource = R"glsl(#version 460
@@ -336,14 +340,13 @@ void surface(in SurfaceInput surfaceInput, inout SurfaceData s) {
 
     std::shared_ptr<Asset> AssetManager::loadMesh(const std::filesystem::path& path, UUID uuid) {
         auto defaultMesh = getDefaultMesh();
-        std::shared_ptr<MeshAsset> meshAsset = std::make_shared<MeshAsset>(uuid, path.filename().string(), defaultMesh->getVertexOffset(),
-                                                                           defaultMesh->getIndexOffset(), defaultMesh->getIndexCount());
+        std::shared_ptr<MeshAsset> meshAsset =
+            std::make_shared<MeshAsset>(uuid, path.filename().string(), defaultMesh->getVertexOffset(), defaultMesh->getIndexOffset(),
+                                        defaultMesh->getIndexCount(), Math::AABB{Math::Vec3(-0.5f), Math::Vec3(0.5f)});
         meshAsset->setState(AssetState::Loading);
         loadedAssets[uuid] = meshAsset;
 
         std::thread([this, path, uuid, meshAsset]() {
-            std::fstream test(path);
-
             auto modelResult = AxModelLoader::loadModel(FileSystem::resolvePath(path));
             if (!modelResult.has_value()) {
                 AX_CORE_LOG_ERROR_ONCE("Failed to load mesh {}", modelResult.error());
@@ -352,15 +355,23 @@ void surface(in SurfaceInput surfaceInput, inout SurfaceData s) {
 
             std::vector<MeshVertex> vertices;
             vertices.reserve(modelResult->vertices.size() / 3);
+            Math::AABB meshBounds = {.min = Math::Vec3(Math::FLOAT_MAX), .max = Math::Vec3(-Math::FLOAT_MAX)};
             for (size_t i = 0; i < modelResult->vertices.size() / 3; i++) {
                 MeshVertex vertex;
                 vertex.position = {modelResult->vertices[i * 3], modelResult->vertices[i * 3 + 1], modelResult->vertices[i * 3 + 2]};
                 vertex.normal = {modelResult->normals[i * 3], modelResult->normals[i * 3 + 1], modelResult->normals[i * 3 + 2]};
                 vertex.uv = {modelResult->texCoords[i * 2], modelResult->texCoords[i * 2 + 1]};
                 vertices.push_back(vertex);
+
+                meshBounds.min.x() = std::min(meshBounds.min.x(), vertex.position.x());
+                meshBounds.min.y() = std::min(meshBounds.min.y(), vertex.position.y());
+                meshBounds.min.z() = std::min(meshBounds.min.z(), vertex.position.z());
+                meshBounds.max.x() = std::max(meshBounds.max.x(), vertex.position.x());
+                meshBounds.max.y() = std::max(meshBounds.max.y(), vertex.position.y());
+                meshBounds.max.z() = std::max(meshBounds.max.z(), vertex.position.z());
             }
 
-            taskManager.submitToMain([this, meshAsset, path, vertices = std::move(vertices), indices = std::move(modelResult->indices)]() {
+            taskManager.submitToMain([this, meshAsset, path, vertices = std::move(vertices), indices = std::move(modelResult->indices), meshBounds]() {
                 uint32_t vertexCount = vertices.size();
                 uint32_t indexCount = indices.size();
                 uint32_t vertexBytes = vertexCount * sizeof(MeshVertex);
@@ -382,6 +393,7 @@ void surface(in SurfaceInput surfaceInput, inout SurfaceData s) {
                 rhi.endSingleTimeCommands(commandBuffer.get());
 
                 meshAsset->updateData(currentVertexCount, currentIndexCount, indexCount);
+                meshAsset->setBounds(meshBounds);
                 meshAsset->setState(AssetState::Loaded);
 
                 currentVertexCount += vertexCount;

@@ -3,11 +3,16 @@
 
 #include <array>
 #include <cmath>
+#include <concepts>
+#include <cstddef>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace Math {
     template <typename T, size_t N> struct Vec {
+        template <typename, size_t> friend class Vec;
+
         Vec() = default;
 
         template <typename U, typename = std::enable_if_t<std::is_convertible_v<U, T>>> Vec(const Vec<U, N>& other) {
@@ -17,6 +22,10 @@ namespace Math {
 
         template <typename... Scalars, typename = std::enable_if_t<(sizeof...(Scalars) == N) && (std::conjunction_v<std::is_convertible<Scalars, T>...>)>>
         Vec(Scalars... s) : data{{static_cast<T>(s)...}} {}
+
+        template <size_t M, typename... Args>
+            requires(M < N && M + sizeof...(Args) == N && (std::convertible_to<Args, T> && ...))
+        Vec(const Vec<T, M>& v, Args&&... args) : Vec(v, std::make_index_sequence<M>{}, std::forward<Args>(args)...) {}
 
         Vec(T value) {
             for (size_t i = 0; i < N; ++i) {
@@ -302,6 +311,10 @@ namespace Math {
         {
             return Vec<T, 3>(x(), y(), z());
         }
+
+      private:
+        template <size_t M, size_t... Is, typename... Args>
+        Vec(const Vec<T, M>& v, std::index_sequence<Is...>, Args&&... args) : data{v.data[Is]..., static_cast<T>(std::forward<Args>(args))...} {}
 
       protected:
         std::array<T, N> data{};

@@ -1,5 +1,6 @@
 #pragma once
 #include "Math/Mat.h"
+#include "Math/Ray.h"
 #include "Math/Vec.h"
 
 namespace Axiom {
@@ -18,6 +19,19 @@ namespace Axiom {
         inline const Math::Mat4& getProjection() const { return projection; }
         inline const Math::Mat4& getView() const { return view; }
         inline const Math::Vec3& getPosition() const { return position; }
+
+        Math::Ray screenPointToRay(Math::Vec2 uv) const {
+            Math::Vec2 ndc(uv.x() * 2.0f - 1.0f, 1.0f - uv.y() * 2.0f);
+            Math::Mat4 invViewProj = (projection * view).inverse();
+
+            Math::Vec4 near = invViewProj * Math::Vec4(ndc.x(), ndc.y(), 0.0f, 1.0f);
+            Math::Vec4 far = invViewProj * Math::Vec4(ndc.x(), ndc.y(), 1.0f, 1.0f);
+
+            near /= near.w();
+            far /= far.w();
+
+            return Math::Ray{.origin = near.xyz(), .direction = Math::normalize(far.xyz() - near.xyz())};
+        }
 
       protected:
         Math::Mat4 projection = Math::Mat4::identity();

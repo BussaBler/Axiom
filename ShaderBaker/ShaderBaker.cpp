@@ -1,3 +1,4 @@
+#include "Core/Log.h"
 #include "Renderer/ShaderCompiler.h"
 
 #include <cstddef>
@@ -63,6 +64,8 @@ int main(int argc, char** argv) {
         std::cerr << "Usage: AxiomShaderBaker <InputDir> <OutputFile>\n";
         return 1;
     }
+
+    Axiom::Log::init();
 
     std::filesystem::path inputDir = argv[1];
     std::filesystem::path outputFile = argv[2];

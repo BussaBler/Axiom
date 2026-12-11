@@ -5,7 +5,7 @@
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec2 aUv;
 
-#include "RS.GlobalData.axsinc"
+#include "Common.axsinc"
 
 struct SpriteInstance {
     mat4 model;
@@ -26,7 +26,7 @@ layout(location = 3) out flat uint vSamplerIndex;
 void main() {
     SpriteInstance instance = instances[gl_InstanceIndex];
 
-    gl_Position = globalData.uProjection * globalData.uView * instance.model * vec4(aPos, 1.0);
+    gl_Position = VIEW.projection * VIEW.view * instance.model * vec4(aPos, 1.0);
     vColor = instance.color;
     vUv = aUv;
     vTextureSlotIndex = instance.textureId;

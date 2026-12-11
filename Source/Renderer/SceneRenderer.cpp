@@ -1,5 +1,6 @@
 #include "Renderer/SceneRenderer.h"
 
+#include "Renderer/DebugRenderer.h"
 #include "Renderer/ForwardRenderPipeline.h"
 #include "Renderer/PSOManager.h"
 #include "Renderer/RenderGraph.h"
@@ -12,11 +13,13 @@ namespace Axiom {
     SceneRenderer::SceneRenderer(RenderHardwareInterface& rhi, PSOManager& psoManager, AssetManager& assetManager, ShaderCache& shaderCache,
                                  TextureRegistry& textureRegistry)
         : rhi(rhi), assetManager(assetManager), textureRegistry(textureRegistry) {
-        frp = std::make_unique<ForwardRenderPipeline>(rhi, assetManager, shaderCache, psoManager, textureRegistry);
+        debugRenderer = std::make_unique<DebugRenderer>(rhi, shaderCache, psoManager);
+        frp = std::make_unique<ForwardRenderPipeline>(rhi, assetManager, shaderCache, psoManager, textureRegistry, *debugRenderer);
     }
 
     void SceneRenderer::beginFrame() {
         views.clear();
+        debugRenderer->beginFrame();
     }
 
     void SceneRenderer::submitView(const RenderContext& view) {
@@ -24,6 +27,7 @@ namespace Axiom {
     }
 
     void SceneRenderer::addToRenderGraph(RenderGraph& renderGraph) {
+        debugRenderer->upload();
         frp->beginFrame();
         for (const RenderContext& view : views) {
             frp->buildRenderGraph(renderGraph, view);

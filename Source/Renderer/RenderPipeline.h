@@ -19,17 +19,15 @@ namespace Axiom {
         Texture* depthTarget = nullptr;
 
         bool shouldDrawSkybox = true;
-        bool shouldDrawGizmos = true;
+        bool shouldDrawDebug = true;
         bool shouldDrawWorldGrid = true;
-
-        Math::Vec3 gizmosPosition = Math::Vec3::zero();
     };
 
     struct DefaultPassData {
         Scene* scene;
         RGTextureHandle renderTarget;
         RGTextureHandle depthTarget;
-        uint8_t viewportIndex = 0;
+        uint32_t viewportIndex = 0;
     };
 
     class RenderPipeline {

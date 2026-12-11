@@ -49,8 +49,8 @@ layout(location = 5) in flat uint vPrimitive;
 layout(location = 6) in flat uint vSamplerIndex;
 
 #extension GL_EXT_nonuniform_qualifier : enable
-layout(set = 0, binding = BINDING_BINDLESS_TEXTURE) uniform texture2D globalTextures[];
-layout(set = 0, binding = BINDING_BINDLESS_TEXTURE_SAMPLERS) uniform sampler globalSamplers[];
+layout(set = 0, binding = 0) uniform texture2D globalTextures[];
+layout(set = 0, binding = 1) uniform sampler globalSamplers[];
 
 layout(location = 0) out vec4 oColor;
 
