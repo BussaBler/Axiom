@@ -39,6 +39,8 @@ add_subdirectory(
   ${CMAKE_BINARY_DIR}/Vendor/AxModelLoader
 )
 
+option(AX_SHIPPING "Build a distributable version: engine files are read next to the executable instead of from the source tree" OFF)
+
 # axiom core config
 if (WIN32)
   set(PLATFORM_DEFINE "AX_PLATFORM_WINDOWS")
@@ -76,9 +78,13 @@ list(APPEND CORE_SOURCES ${PLATFORM_SOURCES})
 add_library(AxiomCore STATIC ${CORE_SOURCES})
 
 target_compile_definitions(AxiomCore PUBLIC ${PLATFORM_DEFINE})
-target_compile_definitions(AxiomCore PUBLIC
-  AX_ROOT_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"
-)
+if (AX_SHIPPING)
+  target_compile_definitions(AxiomCore PUBLIC AX_SHIPPING)
+else()
+  target_compile_definitions(AxiomCore PUBLIC
+    AX_ROOT_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"
+  )
+endif()
 target_compile_definitions(AxiomCore PUBLIC
   $<$<CONFIG:Debug>:AX_DEBUG>
   $<$<CONFIG:Debug>:AX_ENABLE_ASSERTS>
@@ -88,9 +94,12 @@ target_include_directories(AxiomCore PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Source>
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Packages/Shaders/Includes>
   Vendor
+  Vendor/Shaderc/libshaderc/include
 )
 if (APPLE)
   target_link_libraries(AxiomCore PUBLIC ${MAC_FRAMEWORKS})
+elseif (WIN32)
+  target_link_libraries(AxiomCore PUBLIC shell32 ole32)
 endif()
 target_precompile_headers(AxiomCore PRIVATE Source/axpch.h)
 

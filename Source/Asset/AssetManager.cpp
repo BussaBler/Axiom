@@ -58,7 +58,9 @@ namespace Axiom {
         globalVertexBuffer.reset();
         globalIndexBuffer.reset();
 
+#ifndef AX_SHIPPING
         serializeManifest("axiom://Packages/Packages.json", "axiom://");
+#endif
 
         registry.clear();
     }

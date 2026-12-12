@@ -13,9 +13,12 @@
 #include "Renderer/Texture.h"
 #include "Renderer/TextureRegistry.h"
 #include "Utils/FileSystem.h"
+#include "Utils/PlatformPaths.h"
 
 #include <chrono>
+#include <filesystem>
 #include <memory>
+#include <system_error>
 
 namespace Axiom {
     Application* Application::instance = nullptr;
@@ -29,8 +32,16 @@ namespace Axiom {
 
         AX_CORE_LOG_INFO("Current working directory: {0}", FileSystem::getWorkingDirectory().string());
         FileSystem::mount("axiom://", appInfo.engineWorkingDirectory);
-        FileSystem::mount("app://", appInfo.applicationWorkingDirectory);
-        bool logFileOutput = Log::getCoreLogger()->outputToFile();
+
+        std::filesystem::path applicationDirectory = appInfo.applicationWorkingDirectory;
+        if (applicationDirectory.empty()) {
+            applicationDirectory = PlatformPaths::userDataDirectory(appInfo.name);
+        }
+        std::error_code directoryError;
+        std::filesystem::create_directories(applicationDirectory, directoryError);
+        FileSystem::mount("app://", applicationDirectory);
+
+        bool logFileOutput = Log::getCoreLogger()->outputToFile(FileSystem::resolvePath("app://Logs/log.txt"));
         AX_CORE_ASSERT(logFileOutput, "Failed to create log file!");
 
         WindowProps windowProps{appInfo.name, appInfo.width, appInfo.height};
