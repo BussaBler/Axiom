@@ -1,6 +1,15 @@
 #pragma once
 
+#include "Utils/BitMaskEnum.h"
+
+#include <cstdint>
+#include <type_traits>
+
 namespace Axiom {
+    enum class KeyModifier : uint8_t { None = 0, Shift = 1 << 0, Control = 1 << 1, Alt = 1 << 2, Super = 1 << 3 };
+
+    template <> struct EnableBitMaskOperators<KeyModifier> : std::true_type {};
+
     // KeyCode enum class for representing keyboard keys based on Windows virtual key codes
     enum class KeyCode {
         None = 0x00,

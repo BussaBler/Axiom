@@ -1,6 +1,9 @@
 #pragma once
 #include "Vec.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace Math {
     /// <summary>
     /// Matrices are represented as column vectors (collumn-major order).
@@ -240,9 +243,24 @@ namespace Math {
         static Mat<float, 4> rotateZ(float radians) { return rotate(Vec3(0.0f, 0.0f, 1.0f), radians); }
         static Mat<float, 4> model(const Vec3& translation, const Vec3& rotation, const Vec3& scaleVec) {
             Mat<float, 4> t = translate(translation);
-            Mat<float, 4> r = rotateY(rotation.y()) * rotateX(rotation.x()) * rotateZ(rotation.z());
+            Mat<float, 4> r = Mat<float, 4>::rotation(rotation);
             Mat<float, 4> s = scale(scaleVec);
             return t * r * s;
+        }
+        static Mat<float, 4> rotation(const Vec3& eulerYXZ) {
+            return rotateY(eulerYXZ.y()) * rotateX(eulerYXZ.x()) * rotateZ(eulerYXZ.z());
+        }
+        Vec3 toEulerYXZ() const
+            requires(N >= 4)
+        {
+            const float r02 = data[2][0], r10 = data[0][1], r11 = data[1][1], r12 = data[2][1];
+            const float r00 = data[0][0], r20 = data[0][2], r22 = data[2][2];
+
+            const float x = std::asin(std::clamp(-r12, -1.0f, 1.0f));
+            if (std::abs(std::cos(x)) > 1e-5f) {
+                return Vec3(x, std::atan2(r02, r22), std::atan2(r10, r11));
+            }
+            return Vec3(x, std::atan2(-r20, r00), 0.0f);
         }
         Vec3 getForward() const
             requires(N >= 4)

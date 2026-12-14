@@ -2,6 +2,8 @@
 #include "Event.h"
 #include "KeyCodes.h"
 
+#include <cstdint>
+
 namespace Axiom {
     class KeyEvent : public Event {
       public:
@@ -16,17 +18,23 @@ namespace Axiom {
 
     class KeyPressedEvent : public KeyEvent {
       public:
-        KeyPressedEvent(KeyCode keycode, int repeatCount) : KeyEvent(keycode), repeatCount(repeatCount) {}
+        KeyPressedEvent(KeyCode keycode, int repeatCount, KeyModifier modifier, bool primary)
+            : KeyEvent(keycode), repeatCount(repeatCount), modifier(modifier), hasPrimary(primary) {}
 
         int getRepeatCount() const { return repeatCount; }
         std::string toString() const override {
             std::stringstream ss;
-            ss << "KeyPressedEvent: " << static_cast<uint32_t>(keycode) << " (" << repeatCount << " repeats)";
+            ss << "KeyPressedEvent: " << static_cast<uint32_t>(keycode) << " (" << repeatCount << " repeats), with modifier " << static_cast<uint32_t>(modifier)
+               << "(" << hasPrimary << ")";
             return ss.str();
         }
+        bool hasModifier(KeyModifier mod) const { return (mod & modifier) != KeyModifier::None; }
+        bool hasPrimaryModifier() const { return hasPrimary; }
         EVENT_CLASS_TYPE(KeyPressed)
       private:
         int repeatCount;
+        KeyModifier modifier;
+        bool hasPrimary;
     };
 
     class KeyReleasedEvent : public KeyEvent {

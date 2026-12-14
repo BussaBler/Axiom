@@ -1,4 +1,5 @@
 #include "Event/ApplicationEvent.h"
+#include "Event/KeyCodes.h"
 #include "axpch.h"
 #include "MacOSWindow.h"
 #include <AppKit/AppKit.h>
@@ -8,6 +9,7 @@
 #include <QuartzCore/QuartzCore.h>
 #include <Carbon/Carbon.h>
 #include <cstdint>
+#include <utility>
 
 extern "C" {
     void* objc_autoreleasePoolPush(void);
@@ -158,6 +160,27 @@ namespace Axiom {
             default: return KeyCode::None;
         }
     }
+
+    static std::pair<KeyModifier, bool> macOSModifierFlagsToAxiomKeyModifier(NSEventModifierFlags macModifiers) {
+        KeyModifier modifier = KeyModifier::None;
+        bool primary = false;
+
+        if (macModifiers & NSEventModifierFlagShift) {
+            modifier |= KeyModifier::Shift;
+        }
+        if (macModifiers & NSEventModifierFlagControl) {
+            modifier |= KeyModifier::Control;
+        }
+        if (macModifiers & NSEventModifierFlagOption) {
+            modifier |= KeyModifier::Alt;
+        }
+        if (macModifiers & NSEventModifierFlagCommand) {
+            modifier |= KeyModifier::Super;
+            primary = true;
+        }
+
+        return std::make_pair(modifier, primary);
+    }
 }
 
 static NSCursor* toNSCursor(Axiom::CursorType cursor) {
@@ -232,7 +255,8 @@ static NSCursor* toNSCursor(Axiom::CursorType cursor) {
 }
 
 - (void)keyDown:(NSEvent *)event {
-    Axiom::KeyPressedEvent keyEvent(Axiom::macOSKeyCodeToAxiomKeyCode([event keyCode]), event.isARepeat);
+    std::pair<Axiom::KeyModifier, bool> pair = Axiom::macOSModifierFlagsToAxiomKeyModifier([event modifierFlags]);
+    Axiom::KeyPressedEvent keyEvent(Axiom::macOSKeyCodeToAxiomKeyCode([event keyCode]), event.isARepeat, pair.first, pair.second);
     _wData->eventCallback(keyEvent);
 
     NSString* characters = [event characters];
