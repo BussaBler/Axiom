@@ -8,7 +8,7 @@
 
 namespace Axiom {
     BinaryReader::BinaryReader(const std::filesystem::path& filePath, bool bigEndian) : isBigEndian(bigEndian) {
-        buffer = FileSystem::readFile(filePath);
+        buffer = FileSystem::readFile(filePath.generic_string());
     }
 
     void BinaryReader::skip(size_t bytes) {

@@ -6,7 +6,10 @@
 #define VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS
 
 #if defined(AX_PLATFORM_WINDOWS)
+#include <Windows.h>
+#ifndef VK_USE_PLATFORM_WIN32_KHR
 #define VK_USE_PLATFORM_WIN32_KHR
+#endif
 #elif defined(AX_PLATFORM_LINUX)
 #define VK_USE_PLATFORM_XLIB_KHR
 #elif defined(AX_PLATFORM_MACOS)

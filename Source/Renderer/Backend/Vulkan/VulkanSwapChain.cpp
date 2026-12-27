@@ -107,10 +107,6 @@ namespace Axiom {
         return swapChainTextures[currentImageIndex].get();
     }
 
-    Format VulkanSwapChain::getTextureFormat() const {
-        return vkToAxFormat(swapChainImageFormat);
-    }
-
     Texture* VulkanSwapChain::getCurrentDepthTexture() {
         return depthTextures[currentImageIndex].get();
     }

@@ -5,7 +5,17 @@
 #include "Core/Assert.h"
 #include "Core/Log.h"
 #include "Renderer/Backend/Vulkan/VulkanCommandBuffer.h"
-#include "Renderer/Backend/Vulkan/VulkanSwapChain.h"
+#include "vulkan/vulkan.hpp"
+#include <cstdint>
+#include <limits>
+
+#if defined(AX_PLATFORM_WINDOWS)
+#include "Platform/Windows/Win32Window.h"
+#elif defined(AX_PLATFORM_LINUX)
+#include "Platform/Linux/XLibWindow.h"
+#elif defined(AX_PLATFORM_MACOS)
+#include "Platform/MacOS/MacOSWindow.h"
+#endif
 
 #include <memory>
 #include <utility>

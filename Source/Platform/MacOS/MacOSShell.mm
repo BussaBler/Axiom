@@ -8,7 +8,7 @@
 
 namespace Axiom {
     bool PlatformShell::openWithDefaultApp(const std::filesystem::path& filePath) {
-        NSString* path = [NSString stringWithUTF8String:filePath.c_str()];
+         NSString* path = [NSString stringWithUTF8String:filePath.c_str()];
          return [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:path]];
     }
 

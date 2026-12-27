@@ -5,6 +5,7 @@
 #include "Event/ApplicationEvent.h"
 
 #include <cstdint>
+#include <winuser.h>
 
 namespace Axiom {
     static LPCTSTR toWin32CursorId(CursorType cursor) {
@@ -59,13 +60,31 @@ namespace Axiom {
         }
         case WM_KEYDOWN: {
             bool isRepeat = (lParam & (1 << 30)) != 0;
-            if (isRepeat) {
-                KeyPressedEvent e(static_cast<KeyCode>(wParam), 1);
-                wData->eventCallback(e);
-            } else {
-                KeyPressedEvent e(static_cast<KeyCode>(wParam), 0);
-                wData->eventCallback(e);
+            int repeatCount = isRepeat ? 1 : 0;
+
+            KeyModifier modifiers = KeyModifier::None;
+            if (GetKeyState(VK_CONTROL) & 0x8000) {
+                modifiers |= KeyModifier::Control;
             }
+            if (GetKeyState(VK_SHIFT) & 0x8000) {
+                modifiers |= KeyModifier::Shift;
+            }
+            if (GetKeyState(VK_MENU) & 0x8000) {
+                modifiers |= KeyModifier::Alt;
+            }
+            if ((GetKeyState(VK_LWIN) & 0x8000) || (GetKeyState(VK_RWIN) & 0x8000)) {
+                modifiers |= KeyModifier::Super;
+            }
+
+            bool isPrimary = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+
+            KeyPressedEvent e(
+                static_cast<KeyCode>(wParam),
+                repeatCount,
+                modifiers,
+                isPrimary
+            );
+            wData->eventCallback(e);
             break;
         }
         case WM_KEYUP: {
@@ -194,6 +213,11 @@ namespace Axiom {
     void Win32Window::setVSync(bool enabled) {
         data.vSync = enabled;
     }
+
+    void Win32Window::setSize(uint32_t width, uint32_t height) {
+        SetWindowPos(window, nullptr, 0, 0, static_cast<int>(width), static_cast<int>(height), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
 
     void Win32Window::setCursor(CursorType cursor) {
         if (data.cursor == cursor) {

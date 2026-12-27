@@ -184,8 +184,6 @@ namespace Axiom {
             return Vk::DescriptorType::eSampledImage;
         case ResourceType::Sampler:
             return Vk::DescriptorType::eSampler;
-        case ResourceType::CombinedTextureSampler:
-            return Vk::DescriptorType::eCombinedImageSampler;
         default:
             return Vk::DescriptorType::eUniformBuffer;
         }

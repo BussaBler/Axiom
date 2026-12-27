@@ -78,6 +78,7 @@ list(APPEND CORE_SOURCES ${PLATFORM_SOURCES})
 add_library(AxiomCore STATIC ${CORE_SOURCES})
 
 target_compile_definitions(AxiomCore PUBLIC ${PLATFORM_DEFINE})
+target_compile_definitions(AxiomCore PUBLIC NOMINMAX)
 if (AX_SHIPPING)
   target_compile_definitions(AxiomCore PUBLIC AX_SHIPPING)
 else()
@@ -139,6 +140,9 @@ add_custom_command(
   COMMENT "Generating component reflection"
 )
 
+target_sources(AxiomCore PRIVATE ${GENERATED_REFLECTION})
+target_include_directories(AxiomCore PRIVATE ${GENERATED_INCLUDE_DIR})
+
 # axiom engine config
 file(GLOB_RECURSE ENGINE_SOURCES "Source/*.cpp" "Source/*.h" "Source/*.mm")
 list(FILTER ENGINE_SOURCES EXCLUDE REGEX "Source/Core/.*")
@@ -164,7 +168,6 @@ list(APPEND ENGINE_SOURCES ${RENDERER_SOURCES})
 
 add_library(AxiomEngine STATIC ${ENGINE_SOURCES})
 target_sources(AxiomEngine PRIVATE ${GENERATED_SHADER_HEADER})
-target_sources(AxiomEngine PRIVATE ${GENERATED_REFLECTION})
 target_include_directories(AxiomEngine PUBLIC
   ${GENERATED_INCLUDE_DIR}
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Source>

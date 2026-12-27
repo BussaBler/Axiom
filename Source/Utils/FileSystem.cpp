@@ -13,28 +13,27 @@ namespace Axiom {
         AX_CORE_LOG_INFO("Mounted VFS: {} to {}", virtualPrefix, physicalPath.generic_string());
     }
 
-    std::filesystem::path FileSystem::resolvePath(const std::filesystem::path& virtualPath) {
-        std::string vPathString = virtualPath.generic_string();
-        size_t schemePos = vPathString.find("://");
+    std::filesystem::path FileSystem::resolvePath(std::string_view virtualPath) {
+        size_t schemePos = virtualPath.find("://");
 
         if (schemePos != std::string::npos) {
-            std::string prefix = vPathString.substr(0, schemePos + 3);
+            std::string prefix(virtualPath.substr(0, schemePos + 3));
             auto it = mounts.find(prefix);
             if (it != mounts.end()) {
-                std::string sufix = vPathString.substr(prefix.length());
-                return it->second / sufix;
+                std::string_view suffix = virtualPath.substr(schemePos + 3);
+                return it->second / suffix;
             }
         }
 
         return virtualPath;
     }
 
-    bool FileSystem::exists(const std::filesystem::path& filePath) {
-        return std::filesystem::exists(resolvePath(filePath));
+    bool FileSystem::exists(std::string_view virtualPath) {
+        return std::filesystem::exists(resolvePath(virtualPath));
     }
 
-    std::vector<uint8_t> FileSystem::readFile(const std::filesystem::path& filePath) {
-        std::filesystem::path resolvedPath = resolvePath(filePath);
+    std::vector<uint8_t> FileSystem::readFile(std::string_view virtualPath) {
+        std::filesystem::path resolvedPath = resolvePath(virtualPath);
         std::ifstream in{resolvedPath, std::ios::binary};
         if (!in) {
             AX_CORE_LOG_ERROR("Could not open the file: {0}", resolvedPath.generic_string());
@@ -45,8 +44,8 @@ namespace Axiom {
         return buf;
     }
 
-    std::string FileSystem::readFileStr(const std::filesystem::path& filePath) {
-        std::filesystem::path resolvedPath = resolvePath(filePath);
+    std::string FileSystem::readFileStr(std::string_view virtualPath) {
+        std::filesystem::path resolvedPath = resolvePath(virtualPath);
         std::ifstream in{resolvedPath, std::ios::in | std::ios::binary | std::ios::ate};
         if (!in) {
             AX_CORE_LOG_ERROR("Could not open the file: {0}", resolvedPath.generic_string());
@@ -61,8 +60,8 @@ namespace Axiom {
         return buf;
     }
 
-    void FileSystem::writeFile(const std::filesystem::path& filePath, std::vector<uint8_t>& data) {
-        std::filesystem::path resolvedPath = resolvePath(filePath);
+    void FileSystem::writeFile(std::string_view virtualPath, std::vector<uint8_t>& data) {
+        std::filesystem::path resolvedPath = resolvePath(virtualPath);
         std::ofstream out{resolvedPath, std::ios::binary | std::ios::trunc};
         if (!out) {
             AX_CORE_LOG_ERROR("Could not write the file: {0}", resolvedPath.generic_string());
@@ -71,11 +70,11 @@ namespace Axiom {
         out.close();
     }
 
-    std::vector<FileInfo> FileSystem::getDirectory(const std::filesystem::path& folderPath) {
-        std::filesystem::path resolvedPath = resolvePath(folderPath);
+    std::vector<FileInfo> FileSystem::getDirectory(std::string_view virtualPath) {
+        std::filesystem::path resolvedPath = resolvePath(virtualPath);
         std::vector<FileInfo> files{};
 
-        if (!exists(resolvedPath)) {
+        if (!exists(virtualPath)) {
             AX_CORE_LOG_WARN("Could not get the directory: {0}", resolvedPath.generic_string());
             return files;
         }
@@ -90,12 +89,12 @@ namespace Axiom {
         return files;
     }
 
-    void FileSystem::createDirectory(const std::filesystem::path& folderPath) {
-        std::filesystem::create_directory(resolvePath(folderPath));
+    void FileSystem::createDirectory(std::string_view virtualPath) {
+        std::filesystem::create_directory(resolvePath(virtualPath));
     }
 
-    void FileSystem::setWorkingDirectory(const std::filesystem::path& folderPath) {
-        std::filesystem::path resolvedPath = resolvePath(folderPath);
+    void FileSystem::setWorkingDirectory(std::string_view virtualPath) {
+        std::filesystem::path resolvedPath = resolvePath(virtualPath);
         if (std::filesystem::exists(resolvedPath) && std::filesystem::is_directory(resolvedPath)) {
             workingDirectory = std::filesystem::absolute(resolvedPath);
             std::filesystem::current_path(workingDirectory);

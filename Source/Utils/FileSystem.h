@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -17,19 +18,19 @@ namespace Axiom {
     class FileSystem {
       public:
         static void mount(const std::string& virtualPrefix, const std::filesystem::path& physicalPath);
-        static std::filesystem::path resolvePath(const std::filesystem::path& virtualPath);
+        static std::filesystem::path resolvePath(std::string_view virtualPath);
 
-        static bool exists(const std::filesystem::path& filePath);
-        static std::vector<uint8_t> readFile(const std::filesystem::path& filePath);
-        static std::string readFileStr(const std::filesystem::path& filePath);
-        static void writeFile(const std::filesystem::path& filePath, std::vector<uint8_t>& data);
-        static void writeFile(const std::filesystem::path& filePath, const std::string& data) {
+        static bool exists(std::string_view virtualPath);
+        static std::vector<uint8_t> readFile(std::string_view virtualPath);
+        static std::string readFileStr(std::string_view virtualPath);
+        static void writeFile(std::string_view virtualPath, std::vector<uint8_t>& data);
+        static void writeFile(std::string_view virtualPath, const std::string& data) {
             std::vector<uint8_t> bytes(data.begin(), data.end());
-            writeFile(filePath, bytes);
+            writeFile(virtualPath, bytes);
         }
-        static std::vector<FileInfo> getDirectory(const std::filesystem::path& folderPath);
-        static void createDirectory(const std::filesystem::path& folderPath);
-        static void setWorkingDirectory(const std::filesystem::path& folderPath);
+        static std::vector<FileInfo> getDirectory(std::string_view virtualPath);
+        static void createDirectory(std::string_view virtualPath);
+        static void setWorkingDirectory(std::string_view virtualPath);
         static const std::filesystem::path& getWorkingDirectory() { return workingDirectory; }
 
       private:

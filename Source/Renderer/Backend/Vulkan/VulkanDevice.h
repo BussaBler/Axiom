@@ -17,14 +17,6 @@
 #include <memory>
 #include <vector>
 
-#if defined(AX_PLATFORM_WINDOWS)
-#include "Platform/Windows/Win32Window.h"
-#elif defined(AX_PLATFORM_LINUX)
-#include "Platform/Linux/XLibWindow.h"
-#elif defined(AX_PLATFORM_MACOS)
-#include "Platform/MacOS/MacOSWindow.h"
-#endif
-
 namespace Axiom {
     class VulkanDevice : public Device {
       public:

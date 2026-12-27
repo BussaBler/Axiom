@@ -14,7 +14,7 @@ namespace Axiom {
 
         IncludeData* includeData = new IncludeData();
         includeData->sourceName = fullPath.generic_string();
-        includeData->content = FileSystem::readFileStr(fullPath);
+        includeData->content = FileSystem::readFileStr(fullPath.generic_string());
 
         if (includeData->content.empty()) {
             std::string errorMsg = std::format("Failed to read include file {} in shader {}", requestedSource, requestingSource);
